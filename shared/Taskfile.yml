@@ -1,49 +1,30 @@
 # Contract tasks of the shared module (docs/architecture/README.md §8.3).
 # Included from the root Taskfile as `shared:`, with shared/ as the working
 # directory: `task shared:proto:gen`.
-#
-# buf fails on a module without .proto files, so every task prints a notice and
-# succeeds while shared/proto/ has none.
 version: "3"
-
-set: [pipefail]
 
 vars:
   BUF: go tool buf
   # Git ref that proto:breaking compares with, for example AGAINST=origin/main.
   AGAINST: '{{.AGAINST | default "main"}}'
-  HAS_PROTO:
-    sh: find "{{.TASKFILE_DIR}}/proto" -name '*.proto' -print -quit 2>/dev/null || true
-  NO_PROTO: echo "No .proto files in shared/proto yet; skipping."
 
 tasks:
   proto:lint:
     desc: Lint proto files with buf (STANDARD and COMMENTS rules)
     cmds:
-      - '{{if .HAS_PROTO}}{{.BUF}} lint{{else}}{{.NO_PROTO}}{{end}}'
+      - "{{.BUF}} lint"
 
   proto:breaking:
     desc: Check proto files for breaking changes against a git ref (AGAINST, default main)
     cmds:
-      - |
-        {{if not .HAS_PROTO}}{{.NO_PROTO}}; exit 0{{end}}
-        git rev-parse --verify --quiet "{{.AGAINST}}^{commit}" >/dev/null || {
-          echo "Unknown git ref '{{.AGAINST}}'; set AGAINST to an existing ref." >&2
-          exit 1
-        }
-        # Before the first contract reaches the ref there is nothing to compare with.
-        if ! git ls-tree -r --name-only "{{.AGAINST}}" -- proto | grep '\.proto$' >/dev/null; then
-          echo "No .proto files in shared/proto on {{.AGAINST}}; skipping."
-          exit 0
-        fi
-        {{.BUF}} breaking --against "../.git#ref={{.AGAINST}},subdir=shared"
+      - '{{.BUF}} breaking --against "../.git#ref={{.AGAINST}},subdir=shared"'
 
   proto:gen:
     desc: Generate Go code from proto files into gen/go/proto
     cmds:
-      - '{{if .HAS_PROTO}}{{.BUF}} generate{{else}}{{.NO_PROTO}}{{end}}'
+      - "{{.BUF}} generate"
 
   proto:deps:
     desc: Update buf.lock to the latest versions of the deps in buf.yaml
     cmds:
-      - '{{if .HAS_PROTO}}{{.BUF}} dep update{{else}}{{.NO_PROTO}}{{end}}'
+      - "{{.BUF}} dep update"
