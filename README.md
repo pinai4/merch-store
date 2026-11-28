@@ -20,10 +20,11 @@ Prerequisites:
 Then, from the repository root:
 
 ```sh
-task tools   # install pinned binaries into .bin/ and check the environment
-task lint    # golangci-lint in every Go module
-task test    # go test in every Go module
-task --list  # all available tasks
+task tools             # install pinned binaries into .bin/ and check the environment
+task lint              # golangci-lint in every Go module
+task test              # go test in every Go module
+task shared:proto:gen  # regenerate code from the proto contracts in shared/
+task --list            # all available tasks
 ```
 
 Other tools are not installed globally: `golangci-lint` lives in the gitignored `.bin/` at the version from `.tool-versions`, and Go tools run with `go tool` at the versions from `tools/go.mod`. After a version changes in `.tool-versions`, run `task tools` again.

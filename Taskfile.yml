@@ -10,12 +10,11 @@ version: "3"
 # so `curl ... | sh` stops when the download fails.
 set: [pipefail]
 
-# Per-module task files are included here, namespaced by module, for example:
-#
-# includes:
-#   shared:
-#     taskfile: ./shared
-#     dir: ./shared
+# Per-module task files, namespaced by module: `task shared:proto:gen`.
+includes:
+  shared:
+    taskfile: ./shared
+    dir: ./shared
 
 vars:
   BIN: "{{.ROOT_DIR}}/.bin"
