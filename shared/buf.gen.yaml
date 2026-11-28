@@ -1,0 +1,27 @@
+# Code generation from proto/. Run with `task shared:proto:gen`.
+# Plugins run through `go tool` at the versions pinned in tools/go.mod.
+version: v2
+
+# Delete each plugin's output directory before generating, so code of removed
+# proto files does not stay behind. Output from other generators must therefore
+# live outside gen/go/proto/, for example in gen/go/openapi/.
+clean: true
+
+managed:
+  enabled: true
+  # go_package is derived from the proto path, for example
+  # proto/merch/catalog/v1 -> .../shared/gen/go/proto/merch/catalog/v1;catalogv1.
+  override:
+    - file_option: go_package_prefix
+      value: github.com/pinai4/merch-store/shared/gen/go/proto
+  # googleapis already declares its own go_package (google.golang.org/genproto).
+  disable:
+    - module: buf.build/googleapis/googleapis
+
+plugins:
+  - local: [go, tool, protoc-gen-go]
+    out: gen/go/proto
+    opt: paths=source_relative
+  - local: [go, tool, protoc-gen-go-grpc]
+    out: gen/go/proto
+    opt: paths=source_relative

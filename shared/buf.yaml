@@ -1,0 +1,24 @@
+# buf workspace of the contracts (docs/architecture/README.md §8.3).
+# Proto files live in proto/merch/<service>/v1/ with package merch.<service>.v1.
+# Run buf through the tasks in Taskfile.yml: `task shared:proto:lint` and so on.
+version: v2
+
+modules:
+  - path: proto
+
+# HTTP annotations (google/api/annotations.proto) for Envoy gRPC-JSON
+# transcoding (ADR 0004). The public module resolves without a BSR login;
+# buf.lock pins the commit, update it with `task shared:proto:deps`.
+deps:
+  - buf.build/googleapis/googleapis
+
+lint:
+  use:
+    - STANDARD
+    # Every service, RPC, message, field and enum must be documented: the
+    # comments become the descriptions in the generated OpenAPI.
+    - COMMENTS
+
+breaking:
+  use:
+    - FILE

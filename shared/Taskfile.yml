@@ -1,0 +1,30 @@
+# Contract tasks of the shared module (docs/architecture/README.md §8.3).
+# Included from the root Taskfile as `shared:`, with shared/ as the working
+# directory: `task shared:proto:gen`.
+version: "3"
+
+vars:
+  BUF: go tool buf
+  # Git ref that proto:breaking compares with, for example AGAINST=origin/main.
+  AGAINST: '{{.AGAINST | default "main"}}'
+
+tasks:
+  proto:lint:
+    desc: Lint proto files with buf (STANDARD and COMMENTS rules)
+    cmds:
+      - "{{.BUF}} lint"
+
+  proto:breaking:
+    desc: Check proto files for breaking changes against a git ref (AGAINST, default main)
+    cmds:
+      - '{{.BUF}} breaking --against "../.git#ref={{.AGAINST}},subdir=shared"'
+
+  proto:gen:
+    desc: Generate Go code from proto files into gen/go/proto
+    cmds:
+      - "{{.BUF}} generate"
+
+  proto:deps:
+    desc: Update buf.lock to the latest versions of the deps in buf.yaml
+    cmds:
+      - "{{.BUF}} dep update"
