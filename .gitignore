@@ -9,6 +9,11 @@ CLAUDE.local.md
 coverage.*
 *.coverprofile
 
+# Workspace checksums that Go writes during ordinary builds. There is no command
+# to tidy them into a stable form; the go.sum of each module stays committed and
+# sum.golang.org verifies the rest.
+go.work.sum
+
 # Pinned third-party binaries installed by `task tools`
 /.bin/
 
