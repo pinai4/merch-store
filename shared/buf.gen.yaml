@@ -3,8 +3,10 @@
 version: v2
 
 # Delete each plugin's output directory before generating, so code of removed
-# proto files does not stay behind. Output from other generators must therefore
-# live outside gen/go/proto/, for example in gen/go/openapi/.
+# proto files does not stay behind. Each plugin therefore writes to its own
+# directory under gen/, and nothing else may live in those directories:
+# gen/go/proto/ for Go code, gen/openapi/ for the OpenAPI spec. Hand-written
+# files stay outside gen/, for example the specs in openapi/.
 clean: true
 
 managed:
@@ -25,3 +27,13 @@ plugins:
   - local: [go, tool, protoc-gen-go-grpc]
     out: gen/go/proto
     opt: paths=source_relative
+  # One OpenAPI v2 spec for all services, merch.swagger.json, generated from the
+  # HTTP annotations; the JS client of the web apps is generated from it.
+  # Schemas are named after the message (Product), not package + message
+  # (v1Product), as long as the name is unique.
+  - local: [go, tool, protoc-gen-openapiv2]
+    out: gen/openapi
+    opt:
+      - allow_merge=true
+      - merge_file_name=merch
+      - openapi_naming_strategy=simple

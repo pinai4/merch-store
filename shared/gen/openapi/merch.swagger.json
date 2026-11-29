@@ -1,0 +1,199 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "merch/catalog/v1/catalog.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "CatalogService",
+      "description": "CatalogService is the public read API of the catalog: the products shown on\nthe marketplace and their variants. It is exposed as REST/JSON through Envoy\ngRPC-JSON transcoding."
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/products": {
+      "get": {
+        "summary": "ListProducts returns a page of products, ordered by the server. Pass the\nnext_page_token of a response as page_token to get the next page.",
+        "operationId": "CatalogService_ListProducts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/ListProductsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "pageSize",
+            "description": "Maximum number of products to return. If zero, the server uses its\ndefault page size; larger values are reduced to the server's maximum.\nThe server may return fewer products than requested.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageToken",
+            "description": "Opaque token from the next_page_token of a previous response. Empty for\nthe first page. All other request fields must match the request that\nreturned the token.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "CatalogService"
+        ]
+      }
+    },
+    "/v1/products/{id}": {
+      "get": {
+        "summary": "GetProduct returns one product with all its variants. It fails with\nNOT_FOUND if no product has the given id.",
+        "operationId": "CatalogService_GetProduct",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/GetProductResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Identifier of the product, as returned in Product.id.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "CatalogService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "Any": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "GetProductResponse": {
+      "type": "object",
+      "properties": {
+        "product": {
+          "$ref": "#/definitions/Product",
+          "description": "The product with all its variants."
+        }
+      },
+      "description": "GetProductResponse holds the requested product."
+    },
+    "ListProductsResponse": {
+      "type": "object",
+      "properties": {
+        "products": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/Product"
+          },
+          "description": "Products of this page."
+        },
+        "nextPageToken": {
+          "type": "string",
+          "description": "Token for the next page, passed as page_token. Empty if this is the last\npage."
+        }
+      },
+      "description": "ListProductsResponse is one page of products."
+    },
+    "Product": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Opaque, stable identifier of the product."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display name of the product."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the product shown on the product page, as plain text."
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/Variant"
+          },
+          "description": "Purchasable variants of the product, for example one per size and\ncolour. A product shown on the marketplace has at least one variant."
+        }
+      },
+      "description": "Product is an item of the catalog. It is sold as one or more variants, and\na variant, identified by its SKU, is what a customer buys."
+    },
+    "Status": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/Any"
+          }
+        }
+      }
+    },
+    "Variant": {
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "description": "Stock keeping unit: the unique identifier of the variant across the\nwhole catalog."
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Attributes that distinguish this variant from the other variants of the\nproduct, keyed by attribute name, for example {\"size\": \"M\",\n\"colour\": \"black\"}."
+        },
+        "priceCents": {
+          "type": "string",
+          "format": "int64",
+          "description": "Price of one unit in US cents. Money is always integer cents in a single\ncurrency, USD."
+        }
+      },
+      "description": "Variant is a purchasable version of a product. The SKU identifies it in\ncart, orders and inventory; price and stock belong to the variant."
+    }
+  }
+}
