@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package merch.catalog.v1;
+
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+
+// CatalogService is the public read API of the catalog: the products shown on
+// the marketplace and their variants. It is exposed as REST/JSON through Envoy
+// gRPC-JSON transcoding.
+service CatalogService {
+  // ListProducts returns a page of products, ordered by the server. Pass the
+  // next_page_token of a response as page_token to get the next page.
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse) {
+    option (google.api.http) = {get: "/v1/products"};
+  }
+
+  // GetProduct returns one product with all its variants. It fails with
+  // NOT_FOUND if no product has the given id.
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse) {
+    option (google.api.http) = {get: "/v1/products/{id}"};
+  }
+}
+
+// ListProductsRequest selects one page of products.
+message ListProductsRequest {
+  // Maximum number of products to return. If zero, the server uses its
+  // default page size; larger values are reduced to the server's maximum.
+  // The server may return fewer products than requested.
+  int32 page_size = 1;
+
+  // Opaque token from the next_page_token of a previous response. Empty for
+  // the first page. All other request fields must match the request that
+  // returned the token.
+  string page_token = 2;
+}
+
+// ListProductsResponse is one page of products.
+message ListProductsResponse {
+  // Products of this page.
+  repeated Product products = 1;
+
+  // Token for the next page, passed as page_token. Empty if this is the last
+  // page.
+  string next_page_token = 2;
+}
+
+// GetProductRequest identifies the product to return.
+message GetProductRequest {
+  // Identifier of the product, as returned in Product.id.
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// GetProductResponse holds the requested product.
+message GetProductResponse {
+  // The product with all its variants.
+  Product product = 1;
+}
+
+// Product is an item of the catalog. It is sold as one or more variants, and
+// a variant, identified by its SKU, is what a customer buys.
+message Product {
+  // Opaque, stable identifier of the product.
+  string id = 1;
+
+  // Display name of the product.
+  string title = 2;
+
+  // Description of the product shown on the product page, as plain text.
+  string description = 3;
+
+  // Purchasable variants of the product, for example one per size and
+  // colour. A product shown on the marketplace has at least one variant.
+  repeated Variant variants = 4;
+}
+
+// Variant is a purchasable version of a product. The SKU identifies it in
+// cart, orders and inventory; price and stock belong to the variant.
+message Variant {
+  // Stock keeping unit: the unique identifier of the variant across the
+  // whole catalog.
+  string sku = 1;
+
+  // Attributes that distinguish this variant from the other variants of the
+  // product, keyed by attribute name, for example {"size": "M",
+  // "colour": "black"}.
+  map<string, string> attributes = 2;
+
+  // Price of one unit in US cents. Money is always integer cents in a single
+  // currency, USD.
+  int64 price_cents = 3;
+}
