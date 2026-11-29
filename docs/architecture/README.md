@@ -373,8 +373,11 @@ Monorepo with independent Go modules tied together by `go.work`.
 │   └── notifications/
 ├── shared/                 # module: API contracts and generated code
 │   ├── proto/merch/<service>/v1/
-│   ├── openapi/            # generated from proto + hand-written (webhook, SSE)
-│   └── gen/go/
+│   ├── openapi/            # hand-written OpenAPI (webhook, SSE)
+│   └── gen/                # generated and committed, one directory per kind
+│       ├── go/proto/       # Go code from proto
+│       ├── openapi/        # OpenAPI from proto
+│       └── descriptor/     # descriptor set for Envoy
 ├── platform/               # module: cross-service infrastructure libraries
 │   ├── logger/  closer/  config/  auth/  grpcx/
 │   ├── kafka/  outbox/  migrator/  otel/  testcontainers/
@@ -435,7 +438,7 @@ Dependencies point inward: `adapters → usecase → domain`. Interfaces are dec
 - `buf` for linting, breaking-change detection and code generation.
 - Packages are versioned: `merch.<service>.v1`.
 - Generated Go code is committed to `shared`; CI fails if it differs from the proto sources.
-- OpenAPI is generated from proto (`protoc-gen-openapiv2`); the JS client for the web apps is generated from it.
+- OpenAPI is generated from proto (`protoc-gen-openapiv2`) into one spec in `shared/gen/openapi/`; the JS client for the web apps is generated from it. Generated files live under `shared/gen/`, hand-written OpenAPI under `shared/openapi/`.
 
 ## 9. Configuration and secrets
 
