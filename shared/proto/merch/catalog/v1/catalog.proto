@@ -5,7 +5,7 @@ package merch.catalog.v1;
 import "google/api/annotations.proto";
 import "google/api/field_behavior.proto";
 
-// CatalogService is the public read API of the catalog: the products shown on
+// Drift test. CatalogService is the public read API of the catalog: the products shown on
 // the marketplace and their variants. It is exposed as REST/JSON through Envoy
 // gRPC-JSON transcoding.
 service CatalogService {
