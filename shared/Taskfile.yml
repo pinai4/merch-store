@@ -20,9 +20,18 @@ tasks:
       - '{{.BUF}} breaking --against "../.git#ref={{.AGAINST}},subdir=shared"'
 
   proto:gen:
-    desc: Generate Go code (gen/go/proto) and the OpenAPI spec (gen/openapi) from proto files
+    desc: Generate Go code (gen/go/proto), the OpenAPI spec (gen/openapi) and the Envoy descriptor set (gen/descriptor) from proto files
     cmds:
       - "{{.BUF}} generate"
+      # Descriptor set for Envoy gRPC-JSON transcoding (ADR 0004), see README.md.
+      # Imports are included because Envoy resolves google.api.http from the
+      # file itself; source info (comments) is excluded because Envoy does not
+      # use it. --as-file-descriptor-set writes a plain
+      # google.protobuf.FileDescriptorSet without buf's image metadata. The
+      # file is overwritten as a whole on every run; buf build does not create
+      # the directory.
+      - mkdir -p gen/descriptor
+      - "{{.BUF}} build --exclude-source-info --as-file-descriptor-set -o gen/descriptor/merch.binpb"
 
   proto:deps:
     desc: Update buf.lock to the latest versions of the deps in buf.yaml
