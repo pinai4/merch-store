@@ -31,11 +31,16 @@ const (
 // the marketplace and their variants. It is exposed as REST/JSON through Envoy
 // gRPC-JSON transcoding.
 type CatalogServiceClient interface {
-	// ListProducts returns a page of products, ordered by the server. Pass the
-	// next_page_token of a response as page_token to get the next page.
+	// ListProducts returns a page of products.
+	//
+	// Products are ordered by the server. Pass the next_page_token of a
+	// response as page_token to get the next page. It fails with
+	// INVALID_ARGUMENT if page_token is not a token returned by this method for
+	// the same request.
 	ListProducts(ctx context.Context, in *ListProductsRequest, opts ...grpc.CallOption) (*ListProductsResponse, error)
-	// GetProduct returns one product with all its variants. It fails with
-	// NOT_FOUND if no product has the given id.
+	// GetProduct returns one product with all its variants.
+	//
+	// It fails with NOT_FOUND if no product has the given id.
 	GetProduct(ctx context.Context, in *GetProductRequest, opts ...grpc.CallOption) (*GetProductResponse, error)
 }
 
@@ -75,11 +80,16 @@ func (c *catalogServiceClient) GetProduct(ctx context.Context, in *GetProductReq
 // the marketplace and their variants. It is exposed as REST/JSON through Envoy
 // gRPC-JSON transcoding.
 type CatalogServiceServer interface {
-	// ListProducts returns a page of products, ordered by the server. Pass the
-	// next_page_token of a response as page_token to get the next page.
+	// ListProducts returns a page of products.
+	//
+	// Products are ordered by the server. Pass the next_page_token of a
+	// response as page_token to get the next page. It fails with
+	// INVALID_ARGUMENT if page_token is not a token returned by this method for
+	// the same request.
 	ListProducts(context.Context, *ListProductsRequest) (*ListProductsResponse, error)
-	// GetProduct returns one product with all its variants. It fails with
-	// NOT_FOUND if no product has the given id.
+	// GetProduct returns one product with all its variants.
+	//
+	// It fails with NOT_FOUND if no product has the given id.
 	GetProduct(context.Context, *GetProductRequest) (*GetProductResponse, error)
 	mustEmbedUnimplementedCatalogServiceServer()
 }

@@ -10,6 +10,11 @@ The spec of the REST/JSON API is generated from proto and lives in
 edit it by hand: change the proto files and run `task shared:proto:gen`. The
 spec is committed, and the JS client of the web apps is generated from it.
 
+What proto does not carry (the API title and version, security definitions,
+error responses, examples) is set in
+[`../openapiv2.config.yaml`](../openapiv2.config.yaml), the configuration of
+`protoc-gen-openapiv2`. The proto files import no OpenAPI options.
+
 ## JSON mapping
 
 The REST/JSON API is served by Envoy gRPC-JSON transcoding (ADR 0004), which

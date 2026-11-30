@@ -30,10 +30,13 @@ plugins:
   # One OpenAPI v2 spec for all services, merch.swagger.json, generated from the
   # HTTP annotations; the JS client of the web apps is generated from it.
   # Schemas are named after the message (Product), not package + message
-  # (v1Product), as long as the name is unique.
+  # (v1Product), as long as the name is unique. Title, version, security
+  # definitions, error responses and examples come from openapiv2.config.yaml;
+  # its path is relative to shared/, where `task shared:proto:gen` runs buf.
   - local: [go, tool, protoc-gen-openapiv2]
     out: gen/openapi
     opt:
       - allow_merge=true
       - merge_file_name=merch
       - openapi_naming_strategy=simple
+      - openapi_configuration=openapiv2.config.yaml
