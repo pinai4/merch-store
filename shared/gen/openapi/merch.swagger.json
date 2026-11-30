@@ -1,8 +1,9 @@
 {
   "swagger": "2.0",
   "info": {
-    "title": "merch/catalog/v1/catalog.proto",
-    "version": "version not set"
+    "title": "Merch Store API",
+    "description": "Public REST/JSON API of Merch Store. Envoy transcodes it to the gRPC services defined in shared/proto. Field names are lowerCamelCase, and int64 fields are JSON strings, for example \"priceCents\": \"1999\". Errors are google.rpc.Status objects.",
+    "version": "v1"
   },
   "tags": [
     {
@@ -19,13 +20,20 @@
   "paths": {
     "/v1/products": {
       "get": {
-        "summary": "ListProducts returns a page of products, ordered by the server. Pass the\nnext_page_token of a response as page_token to get the next page.",
+        "summary": "ListProducts returns a page of products.",
+        "description": "Products are ordered by the server. Pass the next_page_token of a\nresponse as page_token to get the next page. It fails with\nINVALID_ARGUMENT if page_token is not a token returned by this method for\nthe same request.",
         "operationId": "CatalogService_ListProducts",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/ListProductsResponse"
+            }
+          },
+          "400": {
+            "description": "page_token is invalid (INVALID_ARGUMENT).",
+            "schema": {
+              "$ref": "#/definitions/Status"
             }
           },
           "default": {
@@ -59,13 +67,20 @@
     },
     "/v1/products/{id}": {
       "get": {
-        "summary": "GetProduct returns one product with all its variants. It fails with\nNOT_FOUND if no product has the given id.",
+        "summary": "GetProduct returns one product with all its variants.",
+        "description": "It fails with NOT_FOUND if no product has the given id.",
         "operationId": "CatalogService_GetProduct",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/GetProductResponse"
+            }
+          },
+          "404": {
+            "description": "No product has the given id (NOT_FOUND).",
+            "schema": {
+              "$ref": "#/definitions/Status"
             }
           },
           "default": {
@@ -130,6 +145,21 @@
     },
     "Product": {
       "type": "object",
+      "example": {
+        "id": "prd_01HZX3K9Q2",
+        "title": "Logo T-shirt",
+        "description": "Cotton T-shirt with the Merch Store logo.",
+        "variants": [
+          {
+            "sku": "TSHIRT-BLK-M",
+            "attributes": {
+              "size": "M",
+              "colour": "black"
+            },
+            "priceCents": "1999"
+          }
+        ]
+      },
       "properties": {
         "id": {
           "type": "string",
@@ -175,6 +205,14 @@
     },
     "Variant": {
       "type": "object",
+      "example": {
+        "sku": "TSHIRT-BLK-M",
+        "attributes": {
+          "size": "M",
+          "colour": "black"
+        },
+        "priceCents": "1999"
+      },
       "properties": {
         "sku": {
           "type": "string",
@@ -194,6 +232,14 @@
         }
       },
       "description": "Variant is a purchasable version of a product. The SKU identifies it in\ncart, orders and inventory; price and stock belong to the variant."
+    }
+  },
+  "securityDefinitions": {
+    "bearer": {
+      "type": "apiKey",
+      "description": "Access token issued by Keycloak (realm merch), sent as \"Authorization: Bearer \u003ctoken\u003e\".",
+      "name": "Authorization",
+      "in": "header"
     }
   }
 }

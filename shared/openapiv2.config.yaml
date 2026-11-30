@@ -1,0 +1,77 @@
+# OpenAPI metadata for protoc-gen-openapiv2, passed with the
+# openapi_configuration option in buf.gen.yaml. It adds to the generated spec
+# (gen/openapi/merch.swagger.json) what the proto files do not carry, so the
+# proto files stay plain contracts and import no OpenAPI options.
+#
+# The format is the plugin's OpenAPIConfig message: each entry names a proto
+# element and sets the protoc-gen-openapiv2 option of that element, written in
+# proto3 JSON style (camelCase keys, enum names such as TYPE_API_KEY).
+openapiOptions:
+  # API-wide options: info, security definitions. Keep exactly one entry here.
+  # With allow_merge, the plugin merges all proto files into the first file
+  # that has file-level options and takes the API-wide options from that file
+  # only; file-level options of other files are dropped without an error.
+  # Do not add file-level options for other proto files: describe their
+  # operations, messages and fields in the sections below.
+  file:
+    - file: merch/catalog/v1/catalog.proto
+      option:
+        info:
+          title: Merch Store API
+          version: v1
+          description: >-
+            Public REST/JSON API of Merch Store. Envoy transcodes it to the gRPC
+            services defined in shared/proto. Field names are lowerCamelCase,
+            and int64 fields are JSON strings, for example "priceCents": "1999".
+            Errors are google.rpc.Status objects.
+        # No top-level security: operations are public unless they list a
+        # security requirement themselves. A protected operation adds, under
+        # its entry in method:
+        #   security:
+        #     - securityRequirement:
+        #         bearer: {}
+        securityDefinitions:
+          security:
+            bearer:
+              type: TYPE_API_KEY
+              in: IN_HEADER
+              name: Authorization
+              description: >-
+                Access token issued by Keycloak (realm merch), sent as
+                "Authorization: Bearer <token>".
+
+  # Error responses an operation returns besides the generated default
+  # response. Each one is a google.rpc.Status with the matching gRPC code.
+  method:
+    - method: merch.catalog.v1.CatalogService.ListProducts
+      option:
+        responses:
+          "400":
+            description: page_token is invalid (INVALID_ARGUMENT).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+    - method: merch.catalog.v1.CatalogService.GetProduct
+      option:
+        responses:
+          "404":
+            description: No product has the given id (NOT_FOUND).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+
+  # Examples in the proto3 JSON mapping, as the API returns them.
+  message:
+    - message: merch.catalog.v1.Product
+      option:
+        example: >-
+          {"id": "prd_01HZX3K9Q2", "title": "Logo T-shirt",
+          "description": "Cotton T-shirt with the Merch Store logo.",
+          "variants": [{"sku": "TSHIRT-BLK-M",
+          "attributes": {"size": "M", "colour": "black"},
+          "priceCents": "1999"}]}
+    - message: merch.catalog.v1.Variant
+      option:
+        example: >-
+          {"sku": "TSHIRT-BLK-M", "attributes": {"size": "M", "colour": "black"},
+          "priceCents": "1999"}

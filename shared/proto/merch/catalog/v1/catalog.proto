@@ -9,14 +9,19 @@ import "google/api/field_behavior.proto";
 // the marketplace and their variants. It is exposed as REST/JSON through Envoy
 // gRPC-JSON transcoding.
 service CatalogService {
-  // ListProducts returns a page of products, ordered by the server. Pass the
-  // next_page_token of a response as page_token to get the next page.
+  // ListProducts returns a page of products.
+  //
+  // Products are ordered by the server. Pass the next_page_token of a
+  // response as page_token to get the next page. It fails with
+  // INVALID_ARGUMENT if page_token is not a token returned by this method for
+  // the same request.
   rpc ListProducts(ListProductsRequest) returns (ListProductsResponse) {
     option (google.api.http) = {get: "/v1/products"};
   }
 
-  // GetProduct returns one product with all its variants. It fails with
-  // NOT_FOUND if no product has the given id.
+  // GetProduct returns one product with all its variants.
+  //
+  // It fails with NOT_FOUND if no product has the given id.
   rpc GetProduct(GetProductRequest) returns (GetProductResponse) {
     option (google.api.http) = {get: "/v1/products/{id}"};
   }
