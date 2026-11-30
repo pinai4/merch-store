@@ -72,7 +72,6 @@ message Product {
   string title = 2;
 
   // Description of the product shown on the product page, as plain text.
-  string description = 3;
 
   // Purchasable variants of the product, for example one per size and
   // colour. A product shown on the marketplace has at least one variant.

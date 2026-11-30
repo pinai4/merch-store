@@ -8,7 +8,7 @@
   "tags": [
     {
       "name": "CatalogService",
-      "description": "CatalogService is the public read API of the catalog: the products shown on\nthe marketplace and their variants. It is exposed as REST/JSON through Envoy\ngRPC-JSON transcoding."
+      "description": "Drift test. CatalogService is the public read API of the catalog: the products shown on\nthe marketplace and their variants. It is exposed as REST/JSON through Envoy\ngRPC-JSON transcoding."
     }
   ],
   "consumes": [
@@ -168,10 +168,6 @@
         "title": {
           "type": "string",
           "description": "Display name of the product."
-        },
-        "description": {
-          "type": "string",
-          "description": "Description of the product shown on the product page, as plain text."
         },
         "variants": {
           "type": "array",

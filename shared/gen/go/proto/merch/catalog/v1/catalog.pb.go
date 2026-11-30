@@ -237,8 +237,6 @@ type Product struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Display name of the product.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// Description of the product shown on the product page, as plain text.
-	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	// Purchasable variants of the product, for example one per size and
 	// colour. A product shown on the marketplace has at least one variant.
 	Variants      []*Variant `protobuf:"bytes,4,rep,name=variants,proto3" json:"variants,omitempty"`
@@ -286,13 +284,6 @@ func (x *Product) GetId() string {
 func (x *Product) GetTitle() string {
 	if x != nil {
 		return x.Title
-	}
-	return ""
-}
-
-func (x *Product) GetDescription() string {
-	if x != nil {
-		return x.Description
 	}
 	return ""
 }
@@ -388,11 +379,10 @@ const file_merch_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x11GetProductRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\xe2A\x01\x02R\x02id\"I\n" +
 	"\x12GetProductResponse\x123\n" +
-	"\aproduct\x18\x01 \x01(\v2\x19.merch.catalog.v1.ProductR\aproduct\"\x88\x01\n" +
+	"\aproduct\x18\x01 \x01(\v2\x19.merch.catalog.v1.ProductR\aproduct\"f\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\x125\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x125\n" +
 	"\bvariants\x18\x04 \x03(\v2\x19.merch.catalog.v1.VariantR\bvariants\"\xc6\x01\n" +
 	"\aVariant\x12\x10\n" +
 	"\x03sku\x18\x01 \x01(\tR\x03sku\x12I\n" +

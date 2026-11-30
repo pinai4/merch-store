@@ -27,7 +27,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// CatalogService is the public read API of the catalog: the products shown on
+// Drift test. CatalogService is the public read API of the catalog: the products shown on
 // the marketplace and their variants. It is exposed as REST/JSON through Envoy
 // gRPC-JSON transcoding.
 type CatalogServiceClient interface {
@@ -76,7 +76,7 @@ func (c *catalogServiceClient) GetProduct(ctx context.Context, in *GetProductReq
 // All implementations must embed UnimplementedCatalogServiceServer
 // for forward compatibility.
 //
-// CatalogService is the public read API of the catalog: the products shown on
+// Drift test. CatalogService is the public read API of the catalog: the products shown on
 // the marketplace and their variants. It is exposed as REST/JSON through Envoy
 // gRPC-JSON transcoding.
 type CatalogServiceServer interface {
