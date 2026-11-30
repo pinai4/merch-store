@@ -1,0 +1,140 @@
+# Contract checks of the shared module (docs/architecture/README.md §8.3, §12).
+#
+# changes    decides whether the contracts may be affected: a change in shared/,
+#            tools/ or one of the files that define how buf runs.
+# proto      runs buf lint, buf breaking against the base commit and the drift
+#            check: regenerate everything and fail if the committed files differ.
+# contracts  always runs and fails if any job above failed; it is the check to
+#            make required, because proto is skipped when nothing relevant
+#            changed (a required check that never runs stays pending).
+#
+# Versions come from the repository: Go from the toolchain directive in go.work,
+# task from .tool-versions, buf and the plugins from tools/go.mod. Actions are
+# pinned to commit SHAs.
+name: contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One group per pull request: a new push cancels the run of the superseded
+# commit. A push to main gets a group per commit, so every commit on main keeps
+# its own result.
+concurrency:
+  group: contracts-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+      base: ${{ steps.select.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select
+        id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Paths that can change the contracts or the way they are checked and
+          # generated: the module itself, the pinned tools, and the files that
+          # define how buf runs.
+          pattern='^(shared/|tools/)|^(Taskfile\.yml|go\.work|go\.work\.sum|\.tool-versions|\.github/workflows/contracts\.yml)$'
+
+          # A push without a usable previous commit (a new branch or a
+          # rewritten history) has nothing to compare with: run the checks,
+          # but buf breaking has no base.
+          if [[ $BASE =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "No base commit to compare with; running the checks without buf breaking."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "base=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Changed files ($BASE...$HEAD):"
+          git diff --name-only "$BASE...$HEAD" | sed 's/^/  /'
+          if git diff --name-only "$BASE...$HEAD" | grep -Eq "$pattern"; then
+            run=true
+          else
+            run=false
+          fi
+          echo "Run contract checks: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+
+  proto:
+    name: proto
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      # Full history: buf breaking reads the base commit from the local .git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            go.work
+            **/go.mod
+            **/go.sum
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      - name: buf lint
+        run: task shared:proto:lint
+
+      - name: buf breaking
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          if [[ -z $BASE ]]; then
+            echo "No base commit; skipping buf breaking."
+            exit 0
+          fi
+          task shared:proto:breaking AGAINST="$BASE"
+
+      # Regenerates every artifact under shared/gen/ (Go code, OpenAPI, the
+      # Envoy descriptor set) and fails on any difference, including new files
+      # that were never committed.
+      - name: Drift check
+        run: |
+          task shared:proto:gen
+          if [[ -n $(git status --porcelain) ]]; then
+            echo "::error::Generated files differ from the proto sources. Run 'task shared:proto:gen' and commit the result."
+            git status --short
+            git diff --stat
+            exit 1
+          fi
+          echo "Generated files match the proto sources."
+
+  contracts:
+    name: contracts
+    needs: [changes, proto]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          PROTO: ${{ needs.proto.result }}
+        run: |
+          echo "changes: $CHANGES, proto: $PROTO"
+          # proto is skipped when nothing relevant to the contracts changed.
+          [[ $CHANGES == success ]] || exit 1
+          [[ $PROTO == success || $PROTO == skipped ]] || exit 1
