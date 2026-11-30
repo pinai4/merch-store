@@ -439,6 +439,7 @@ Dependencies point inward: `adapters → usecase → domain`. Interfaces are dec
 - Packages are versioned: `merch.<service>.v1`.
 - Generated Go code is committed to `shared`; CI fails if it differs from the proto sources.
 - OpenAPI is generated from proto (`protoc-gen-openapiv2`) into one spec in `shared/gen/openapi/`; the JS client for the web apps is generated from it. Generated files live under `shared/gen/`, hand-written OpenAPI under `shared/openapi/`. Metadata that proto does not carry (title, version, security definitions, error responses, examples) is set in the plugin configuration `shared/openapiv2.config.yaml`, not as options in the proto files.
+- The proto descriptor set for Envoy transcoding is built with `buf build` as a plain `FileDescriptorSet`, imports included, into `shared/gen/descriptor/merch.binpb` and committed; the compose and the cluster Envoy mount the same file (ADR 0004, ADR 0011).
 
 ## 9. Configuration and secrets
 

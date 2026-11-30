@@ -7,6 +7,9 @@ version: v2
 # directory under gen/, and nothing else may live in those directories:
 # gen/go/proto/ for Go code, gen/openapi/ for the OpenAPI spec. Hand-written
 # files stay outside gen/, for example the specs in openapi/.
+# gen/descriptor/ is not a plugin output: `task shared:proto:gen` writes the
+# Envoy descriptor set there with `buf build`, overwriting the single file, so
+# clean does not touch it.
 clean: true
 
 managed:
