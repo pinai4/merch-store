@@ -36,7 +36,14 @@ plugins:
   # (v1Product), as long as the name is unique. Title, version, security
   # definitions, error responses and examples come from openapiv2.config.yaml;
   # its path is relative to shared/, where `task shared:proto:gen` runs buf.
+  # strategy: all runs the plugin once with every proto file. With the default
+  # strategy (directory), buf runs it once per proto package directory: a run
+  # that does not include merch/catalog/v1/catalog.proto fails because
+  # openapiv2.config.yaml refers to it, and allow_merge would merge only the
+  # files of one directory, one merch.swagger.json per run. The Go plugins
+  # generate one output file per proto file and keep the default.
   - local: [go, tool, protoc-gen-openapiv2]
+    strategy: all
     out: gen/openapi
     opt:
       - allow_merge=true
