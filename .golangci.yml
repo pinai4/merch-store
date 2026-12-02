@@ -14,12 +14,16 @@ linters:
   enable:
     - depguard
     - errcheck
+    - errorlint    # errors.Is/As instead of == and type assertions; %w when wrapping
     - gosec
     - govet
     - ineffassign
+    - modernize    # newer language and library idioms for the module's Go version
     - revive
     - staticcheck
+    - testifylint  # testify misuse: expected/actual order, require vs assert
     - unused
+    - usetesting   # t.Context(), t.TempDir(), t.Setenv() instead of their manual forms
 
   settings:
     # Dependency rules of docs/architecture/README.md §8.1. depguard checks
