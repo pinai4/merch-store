@@ -33,3 +33,4 @@ Other tools are not installed globally: `golangci-lint` lives in the gitignored 
 
 - [Architecture](docs/architecture/README.md)
 - [Architecture decisions](docs/architecture/adr/README.md)
+- [Working with AI agents](docs/agents/README.md)
