@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 # Implement a GitHub Issue
 
-Take one issue from the plan to an open pull request. The process, the conventions and the `gh` commands are defined in [`docs/agents/issue-tracker.md`](../../../docs/agents/issue-tracker.md), section "Working on a task". Read that document first; this skill adds the order of steps and two checkpoints where the user decides.
+Take one issue from the plan to an open pull request. The process, the conventions and the `gh` commands are defined in [`docs/process/issue-tracker.md`](../../../docs/process/issue-tracker.md), section "Working on a task". Read that document first; this skill adds the order of steps and two checkpoints where the user decides.
 
 The argument is an issue number (`12`) or URL (`https://github.com/<owner>/<repo>/issues/12`). Take the number from it. If there is no argument, ask for one.
 
