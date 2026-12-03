@@ -1,7 +1,9 @@
 # Lint and test the Go modules a change affects (ADR 0001: CI is path-filtered).
 #
 # changes  selects the modules with .github/scripts/changed-go-modules.sh.
-# module   runs `task lint` and `task test` for each selected module.
+# module   runs `task lint`, `task test` and `task test:integration` for each
+#          selected module. Integration tests run only after the unit tests
+#          pass; the runner already has Docker.
 # go-ci    always runs and fails if any job above failed; it is the check to
 #          make required, because the module jobs are skipped or renamed from
 #          one change to the next.
@@ -96,6 +98,9 @@ jobs:
 
       - name: Test
         run: task test MODULES="$MODULE"
+
+      - name: Integration test
+        run: task test:integration MODULES="$MODULE"
 
   go-ci:
     name: go-ci
