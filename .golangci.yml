@@ -8,6 +8,10 @@ run:
   # Resolve ${base-path} (used in the depguard file globs below) to the
   # directory of this file, the repository root.
   relative-path-mode: cfg
+  # Compile and lint integration tests too: they carry //go:build integration
+  # (docs/architecture/README.md §12). Files without the tag are always included.
+  build-tags:
+    - integration
 
 linters:
   default: none

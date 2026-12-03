@@ -16,18 +16,34 @@ Prerequisites:
 - **[Task](https://taskfile.dev) v3**, at least the version pinned in [`.tool-versions`](.tool-versions):
   `go install github.com/go-task/task/v3/cmd/task@v<version>`
 - `curl`, used to download pinned binaries.
+- **Docker**, for integration tests (testcontainers).
 
 Then, from the repository root:
 
 ```sh
 task tools             # install pinned binaries into .bin/ and check the environment
 task lint              # golangci-lint in every Go module
-task test              # go test in every Go module
+task test              # unit tests in every Go module
+task test:integration  # integration tests in every Go module (needs Docker)
 task shared:proto:gen  # regenerate code from the proto contracts in shared/
 task --list            # all available tasks
 ```
 
 Other tools are not installed globally: `golangci-lint` lives in the gitignored `.bin/` at the version from `.tool-versions`, and Go tools run with `go tool` at the versions from `tools/go.mod`. After a version changes in `.tool-versions`, run `task tools` again.
+
+### Editor setup
+
+Integration tests carry the build tag `integration` ([§12](docs/architecture/README.md#12-development-process)). Without the tag the editor's Go tooling ignores these files: no completion, no diagnostics. Enable it once in your editor; the settings are not committed.
+
+- **VS Code** (Go extension), in user or workspace settings:
+
+  ```json
+  "gopls": { "build.buildFlags": ["-tags=integration"] }
+  ```
+
+- **GoLand / IntelliJ IDEA**: Settings → Go → Build Tags → Custom tags: `integration`.
+
+`golangci-lint` already builds with the tag (`.golangci.yml`).
 
 ## Documentation
 
