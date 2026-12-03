@@ -427,6 +427,9 @@ services/<name>/
 │   │   └── clients/        # outbound gRPC / third-party clients
 │   └── app/                # wiring, lifecycle, graceful shutdown
 ├── migrations/
+├── tests/                  # integration tests (//go:build integration), one folder per tested package
+│   ├── postgres/
+│   └── kafka/
 ├── Taskfile.yml
 └── go.mod
 ```
@@ -478,6 +481,10 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
   - unit — `domain` and `usecase`;
   - integration — adapters against real dependencies with testcontainers;
   - end-to-end — a few browser scenarios (Playwright, `tests/e2e/`) against the whole system in Kind. Unit and integration tests live inside each service; end-to-end tests belong to no service and talk to the system only through the browser and the public API. The Stripe hosted page is not automated: the scenario stops at the redirect and the payment is simulated with a test webhook.
+- Unit and integration tests are separated by location and build tag:
+  - unit tests sit next to the code they test and run with `task test` (`go test ./...`);
+  - integration tests sit in `<module>/tests/`, in folders named after the tested package (`tests/postgres/`, `tests/kafka/`), carry `//go:build integration` and run with `task test:integration` (`go test -tags=integration ./tests/...`); they need Docker. They test a package from the outside; a service's `tests/` can import its `internal/` packages. `shared` and `tools` have no integration tests.
+- `golangci-lint` builds with the `integration` tag, so integration tests are linted; editors need the setting described in the root `README.md`.
 - `Taskfile.yml` in the root includes per-service task files: code generation, lint, tests, migrations, compose up, deploy to Kind. Tool versions are pinned in the repository: Go by the `toolchain` directive in `go.work`, Go tools by `tool` directives in `tools/go.mod` (run with `go tool`), binary tools in `.tool-versions`; `task tools` installs the binaries into the project-local `.bin/`.
 
 ## 13. Implementation phases
