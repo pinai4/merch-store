@@ -101,7 +101,7 @@ Size is set for tasks, not for epics.
 
 ## Working on a task
 
-To run this process with an AI agent, with a plan checkpoint before any change and a review checkpoint before anything is committed, invoke `/implement-issue <issue number or URL>` (`.claude/skills/implement-issue/`). The skill is invoked only by hand.
+To run this process with an AI agent, with a plan checkpoint before any change and a review checkpoint before anything is committed, invoke `/implement-issue <issue number or URL>` (`.claude/skills/implement-issue/`). The skill is invoked only by hand. Before the review checkpoint, an optional review by a subagent with a fresh context checks the change against the issue, the plan and the user's instructions; whether it runs is decided with the plan.
 
 1. **Pick.** On *Tasks board*, take a task in Todo whose blockers are all closed (the issue page shows "Blocked by"). Work in phase order.
 2. **Start.** Assign yourself and move the task to **In progress**.

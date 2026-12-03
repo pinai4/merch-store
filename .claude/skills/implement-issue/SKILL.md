@@ -20,6 +20,10 @@ The argument is an issue number (`12`) or URL (`https://github.com/<owner>/<repo
 
 At a checkpoint, show the content listed for it, then stop and wait. Continue only after the user approves. If the user asks for changes, make them and show the checkpoint again. Nothing leaves the working tree before checkpoint 1 is approved.
 
+Between the two checkpoints, an optional review by a subagent with a fresh context checks the change (step 7). The user decides at checkpoint 0 whether it runs.
+
+Keep the user's instructions from every checkpoint as the user wrote them: the answers and change requests at checkpoint 0, and each round of rework after checkpoint 1. The review gets them.
+
 ## Workflow
 
 ### 1. Load the issue
@@ -62,6 +66,7 @@ Show:
 - Anything unclear in the issue, as questions with a recommended answer.
 - Proposed acceptance criteria, if the issue has none. After approval, add them to the issue body.
 - The branch name: `<type>/<n>-<slug>`. The type comes from the label: `type: feature` → `feat`, `type: chore` → `chore`, `type: docs` → `docs`, `bug` → `fix`.
+- The line `Review: yes/no — <reason>`. Propose `yes` when the change touches code, contracts, configuration or process logic, and `no` for a small text-only change such as a typo or wording in docs. The user approves it with the plan.
 
 If the work looks larger than one pull request of about two days (Size `L`), say so and propose a split instead of a plan: new sub-issues of the same epic, or separate issues outside the roadmap, with their dependencies. Create them only after approval.
 
@@ -84,17 +89,62 @@ After approval:
 - Run the checks that exist in the repository: `task lint` and `task test` when the Taskfile provides them, plus the checks of the touched modules. If a check does not exist yet, say so; do not invent results.
 - Go through every acceptance criterion and record how it was verified, or why it can only be verified after the merge.
 
-### 7. Checkpoint 1: review
+### 7. Review
+
+Run this step when the plan says `Review: yes`. Otherwise go to checkpoint 1.
+
+1. Record the state of the working tree:
+
+   ```bash
+   git rev-parse HEAD
+   git status --porcelain
+   git diff main | sha256sum
+   git ls-files --others --exclude-standard -z | xargs -0 -r sha256sum
+   ```
+
+2. Run one `general-purpose` subagent with the Agent tool. Do not set `model`: the subagent uses the session model. The prompt has:
+   - the instruction to read [`review.md`](review.md) in this skill folder and to follow it; the subagent reads it, not the main thread;
+   - the issue number and the repository (`<owner>/<repo>`);
+   - the approved plan, as approved;
+   - the user's instructions, word for word, grouped by round: checkpoint 0, rework 1, rework 2, and so on;
+   - on a review after rework: the previous findings and the decision on each one;
+   - the commands for the change: `git diff main` and `git ls-files --others --exclude-standard`.
+
+   The prompt does not contain the author's reasoning: why something was done one way and not another, what was tried, what the author is unsure about. The subagent gets the diff by running the commands, not as pasted text.
+3. Run the commands of item 1 again. If any output differs, stop: show `git status --short`, tell the user that the review changed the working tree, and wait. Do not revert anything.
+4. Check every finding against the code before acting on it. A subagent can be wrong.
+   - **`must`, confirmed, fits the approved plan:** fix it, then run the checks of step 6 again.
+   - **Disproved:** decline it, with the reason.
+   - **Everything else**, including every `should` finding and a `must` finding whose fix goes beyond the plan: leave it for the user.
+
+   Do not run the review again in the same pass.
+
+### 8. Checkpoint 1: review
 
 Show:
 
 - `git status --short` and `git diff --stat`. The user reviews the full diff in the IDE.
 - The checks that ran and their results, including failures.
 - Each acceptance criterion: met / how verified, or not yet verifiable and why.
+- The review findings, or `Review: skipped — <reason>`:
+
+  | # | Severity | Location | Finding | Decision |
+  |---|---|---|---|---|
+  | 1 | must | `file:line` | one line | fixed |
+  | 2 | should | `file:line` | one line | declined: reason |
+  | 3 | should | `file:line` | one line | waiting for the user |
+
 - The commit plan: for each commit, its files and its Conventional Commits message. One commit per logical change.
 - The pull request draft: title, base and head branch, and the description filled from the repository template (`.github/pull_request_template.md`), including `Closes #<n>`. Follow the "Title Format" and "Description Format" sections of [`git-pr`](../git-pr/SKILL.md).
 
-### 8. Commit, push and open the pull request
+If the user asks for changes, this is a round of rework:
+
+1. Make the changes and run the checks of step 6 again.
+2. Decide on the review for this round with the rule of checkpoint 0. It does not run when the plan says `Review: no` and the user did not ask for it, or when the rework changed no files, for example only the commit plan or the pull request draft. Otherwise, propose `Review: yes/no — <reason>` for the round, judging by what the rework changed: `yes` for changes to code, contracts, configuration or process logic, `no` for a small or text-only change. Ask the user and wait for the answer.
+3. If the answer is yes, run step 7 again. The review gets the user's instructions of every round so far, the previous findings and their decisions. Run one review pass per round.
+4. Show checkpoint 1 again.
+
+### 9. Commit, push and open the pull request
 
 After approval:
 
@@ -102,7 +152,7 @@ After approval:
 2. Open the pull request by following the workflow of [`git-pr`](../git-pr/SKILL.md), steps 1–8. The draft approval of its step 5 was given at checkpoint 1: do not ask again, unless the title or description changed after the approval.
 3. Make sure Status is **In review** on the project board. The board workflow for linked pull requests usually sets it; set it if it did not.
 
-### 9. Report
+### 10. Report
 
 Give the pull request URL and list every change made in GitHub during the run: assignee, Status changes, issue body edits, created issues, the pull request. Remind the user that merging is theirs.
 
