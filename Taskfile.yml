@@ -76,10 +76,24 @@ tasks:
         cmd: cd "{{.ITEM}}" && "{{.GOLANGCI_LINT}}" run ./...
 
   test:
-    desc: Run go test in every go.work module
+    desc: Run unit tests in every go.work module
     cmds:
       - for: { var: MODULES }
         cmd: go -C "{{.ITEM}}" test ./...
+
+  # Integration tests live in <module>/tests/ and carry //go:build integration
+  # (docs/architecture/README.md §12). A module without tests/ has none and is
+  # skipped, because `go test ./tests/...` fails when the directory is missing.
+  test:integration:
+    desc: Run integration tests (needs Docker) in every go.work module that has a tests/ directory
+    cmds:
+      - for: { var: MODULES }
+        cmd: |
+          if [ -d "{{.ITEM}}/tests" ]; then
+            go -C "{{.ITEM}}" test -tags=integration ./tests/...
+          else
+            echo "{{.ITEM}}: no tests/ directory, no integration tests"
+          fi
 
   fmt:
     desc: Format Go code in every go.work module with the formatters of .golangci.yml
