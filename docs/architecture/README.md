@@ -446,7 +446,11 @@ Dependencies point inward: `adapters → usecase → domain`. Interfaces are dec
 
 ## 9. Configuration and secrets
 
-- Environment variables only (12-factor), parsed and validated at startup by a `platform` package.
+- Environment variables only (12-factor), parsed and validated at startup by `platform/config`. `config.Load` reports every missing, malformed or invalid variable at once, one per line with the variable name, and the service stops.
+- Each service owns its root config struct. A `platform` package that needs configuration exports a plain `Config` section with `env` and `envDefault` tags and no prefix; the service embeds it with `envPrefix` (`LOG_`, `GRPC_`, `AUTH_`), so variable names are the same in every service. Sections are plain structs without getter interfaces; derived values are methods on the value.
+- A section may have `Validate() error`. Its messages name the variables without the prefix (`ADDR: must be host:port`); `config.Load` adds the prefix the service set (`GRPC_ADDR: …`). A section is not validated when a variable in it or in its nested sections is missing, empty or malformed, so a problem anywhere also skips the validation of the root struct.
+- `otel` has no section of its own and uses the standard `OTEL_*` variables.
+- Services do not read `.env` files; the Taskfile loads them for local runs.
 - Local: `.env` files with a committed example. Kubernetes: ConfigMap and Secret. Staging secrets come from GitHub Secrets at deploy time.
 
 ## 10. Observability
@@ -480,6 +484,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 - Test levels:
   - unit — `domain` and `usecase`;
   - integration — adapters against real dependencies with testcontainers;
+  - `platform` — every package has tests of its public behaviour, focused on its contract (for example error aggregation in `config`, shutdown order and timeouts in `closer`, token and role checks in `auth`). Pure wiring is not tested branch by branch. A package that talks to an external system is tested against a real or in-process dependency (testcontainers, `httptest`, `bufconn`) rather than mocks. Its integration tests follow the unit/integration split below (`platform/tests/<package>/`, build tag `integration`). Assertions use `testify` (`require`, `assert`);
   - end-to-end — a few browser scenarios (Playwright, `tests/e2e/`) against the whole system in Kind. Unit and integration tests live inside each service; end-to-end tests belong to no service and talk to the system only through the browser and the public API. The Stripe hosted page is not automated: the scenario stops at the redirect and the payment is simulated with a test webhook.
 - Unit and integration tests are separated by location and build tag:
   - unit tests sit next to the code they test and run with `task test` (`go test ./...`);
