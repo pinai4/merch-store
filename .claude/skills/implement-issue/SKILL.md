@@ -86,7 +86,7 @@ After approval:
 
 ### 6. Verify
 
-- Run the checks that exist in the repository: `task lint` and `task test` when the Taskfile provides them, plus the checks of the touched modules. If a check does not exist yet, say so; do not invent results.
+- Run `task check`, which runs locally what CI checks; for the touched modules only, `task check MODULES=<dir>` (one module per run). If a check cannot run, say which one and why; do not invent results.
 - Go through every acceptance criterion and record how it was verified, or why it can only be verified after the merge.
 
 ### 7. Review
