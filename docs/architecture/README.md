@@ -480,17 +480,19 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 ## 12. Development process
 
 - Trunk-based development: short-lived branches, pull requests into `main`, Conventional Commits.
-- Required checks: `golangci-lint` (including `depguard`), tests, `buf lint` and `buf breaking`, generated-code drift check, image build, and a Conventional Commits check of the PR title, which becomes the squash commit message.
+- Required checks: `golangci-lint` (including `depguard`), unit tests with the race detector, integration tests, `buf lint` and `buf breaking`, generated-code drift check, image build, and a Conventional Commits check of the PR title, which becomes the squash commit message.
 - Test levels:
   - unit — `domain` and `usecase`;
   - integration — adapters against real dependencies with testcontainers;
   - `platform` — every package has tests of its public behaviour, focused on its contract (for example error aggregation in `config`, shutdown order and timeouts in `closer`, token and role checks in `auth`). Pure wiring is not tested branch by branch. A package that talks to an external system is tested against a real or in-process dependency (testcontainers, `httptest`, `bufconn`) rather than mocks. Its integration tests follow the unit/integration split below (`platform/tests/<package>/`, build tag `integration`). Assertions use `testify` (`require`, `assert`);
   - end-to-end — a few browser scenarios (Playwright, `tests/e2e/`) against the whole system in Kind. Unit and integration tests live inside each service; end-to-end tests belong to no service and talk to the system only through the browser and the public API. The Stripe hosted page is not automated: the scenario stops at the redirect and the payment is simulated with a test webhook.
 - Unit and integration tests are separated by location and build tag:
-  - unit tests sit next to the code they test and run with `task test` (`go test ./...`);
-  - integration tests sit in `<module>/tests/`, in folders named after the tested package (`tests/postgres/`, `tests/kafka/`), carry `//go:build integration` and run with `task test:integration` (`go test -tags=integration ./tests/...`); they need Docker. They test a package from the outside; a service's `tests/` can import its `internal/` packages. `shared` and `tools` have no integration tests.
+  - unit tests sit next to the code they test and run with `task test` (`go test ./...`); CI runs them with the race detector (`task test:race`, `go test -race ./...`), and `task test:race:docker` does the same locally in the `golang` image, because `-race` needs cgo and a C compiler that developer machines need not have;
+  - integration tests sit in `<module>/tests/`, in folders named after the tested package (`tests/postgres/`, `tests/kafka/`), carry `//go:build integration` and run with `task test:integration` (`go test -count=1 -tags=integration ./tests/...`); they need Docker. `-count=1` bypasses the test cache, which does not track the Docker images and containers the tests use. They test a package from the outside; a service's `tests/` can import its `internal/` packages. `shared` and `tools` have no integration tests.
 - `golangci-lint` builds with the `integration` tag, so integration tests are linted; editors need the setting described in the root `README.md`.
-- `Taskfile.yml` in the root includes per-service task files: code generation, lint, tests, migrations, compose up, deploy to Kind. Tool versions are pinned in the repository: Go by the `toolchain` directive in `go.work`, Go tools by `tool` directives in `tools/go.mod` (run with `go tool`), binary tools in `.tool-versions`; `task tools` installs the binaries into the project-local `.bin/`.
+- GitHub Actions workflows are linted with actionlint (`task lint:actions`), locally only for now.
+- `task check` runs locally what CI checks: `lint`, `lint:actions`, `test:race:docker` and `test:integration`. It is the only place that lists them.
+- `Taskfile.yml` in the root includes per-service task files: code generation, lint, tests, migrations, compose up, deploy to Kind. Tool versions are pinned in the repository: Go by the `toolchain` directive in `go.work`, Go tools by `tool` directives in `tools/go.mod` (run with `go tool`), binary tools in `.tool-versions`; `task tools` installs the binaries into the project-local `.bin/`. A Go tool whose dependencies conflict with those of `tools/go.mod` is pinned as a binary tool and built with `go install` (actionlint).
 
 ## 13. Implementation phases
 

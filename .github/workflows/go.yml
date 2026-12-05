@@ -1,9 +1,11 @@
 # Lint and test the Go modules a change affects (ADR 0001: CI is path-filtered).
 #
 # changes  selects the modules with .github/scripts/changed-go-modules.sh.
-# module   runs `task lint`, `task test` and `task test:integration` for each
-#          selected module. Integration tests run only after the unit tests
-#          pass; the runner already has Docker.
+# module   runs `task lint`, `task test:race` and `task test:integration` for
+#          each selected module. Unit tests run with the race detector (the
+#          runner has gcc, which cgo needs); integration tests bypass the test
+#          cache and run only after the unit tests pass; the runner already has
+#          Docker.
 # go-ci    always runs and fails if any job above failed; it is the check to
 #          make required, because the module jobs are skipped or renamed from
 #          one change to the next.
@@ -91,13 +93,13 @@ jobs:
         run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
 
       - name: Install golangci-lint
-        run: task tools:install
+        run: task tools:install:golangci-lint
 
       - name: Lint
         run: task lint MODULES="$MODULE"
 
       - name: Test
-        run: task test MODULES="$MODULE"
+        run: task test:race MODULES="$MODULE"
 
       - name: Integration test
         run: task test:integration MODULES="$MODULE"

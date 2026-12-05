@@ -21,6 +21,15 @@ vars:
   GOLANGCI_LINT: "{{.BIN}}/golangci-lint"
   GOLANGCI_LINT_VERSION:
     sh: awk '$1 == "golangci-lint" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
+  ACTIONLINT: "{{.BIN}}/actionlint"
+  ACTIONLINT_VERSION:
+    sh: awk '$1 == "actionlint" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
+  # Go version of the toolchain directive in go.work, for example 1.27.4. It
+  # selects the golang image of test:race:docker.
+  GO_VERSION:
+    sh: awk '$1 == "toolchain" { sub(/^go/, "", $2); print $2 }' "{{.ROOT_DIR}}/go.work"
+  # Named Docker volume with the module and build caches of test:race:docker.
+  GO_CACHE_VOLUME: merch-store-go
   TASK_MIN_VERSION:
     sh: awk '$1 == "task" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
   # Directories of the modules listed in go.work, one per line. Override it to
@@ -56,6 +65,10 @@ tasks:
         fi
 
   tools:install:
+    desc: Install the binary tools (golangci-lint, actionlint) into .bin/ at the versions pinned in .tool-versions
+    deps: [tools:install:golangci-lint, tools:install:actionlint]
+
+  tools:install:golangci-lint:
     desc: Install golangci-lint into .bin/ at the version pinned in .tool-versions
     status:
       - test "$("{{.GOLANGCI_LINT}}" version --short 2>/dev/null)" = "{{.GOLANGCI_LINT_VERSION}}"
@@ -66,6 +79,17 @@ tasks:
         curl -sSfL "https://raw.githubusercontent.com/golangci/golangci-lint/v{{.GOLANGCI_LINT_VERSION}}/install.sh"
         | sh -s -- -b "{{.BIN}}" "v{{.GOLANGCI_LINT_VERSION}}"
 
+  # actionlint is built with go install rather than run as a tool directive of
+  # tools/go.mod: it needs a version of go.yaml.in/yaml/v4 that is incompatible
+  # with the one grpc-gateway needs there. go install @version builds it with
+  # its own go.mod, and sum.golang.org verifies the modules.
+  tools:install:actionlint:
+    desc: Install actionlint into .bin/ at the version pinned in .tool-versions
+    status:
+      - test "$("{{.ACTIONLINT}}" -version 2>/dev/null | head -n1)" = "v{{.ACTIONLINT_VERSION}}"
+    cmds:
+      - GOBIN="{{.BIN}}" go install "github.com/rhysd/actionlint/cmd/actionlint@v{{.ACTIONLINT_VERSION}}"
+
   lint:
     desc: Run golangci-lint in every go.work module
     preconditions:
@@ -75,22 +99,78 @@ tasks:
       - for: { var: MODULES }
         cmd: cd "{{.ITEM}}" && "{{.GOLANGCI_LINT}}" run ./...
 
+  # shellcheck and pyflakes are turned off so that the result does not depend
+  # on what is installed on the machine.
+  lint:actions:
+    desc: Lint the GitHub Actions workflows in .github/workflows/ with actionlint
+    preconditions:
+      - sh: test "$("{{.ACTIONLINT}}" -version 2>/dev/null | head -n1)" = "v{{.ACTIONLINT_VERSION}}"
+        msg: "actionlint {{.ACTIONLINT_VERSION}} (pinned in .tool-versions) is missing or outdated in .bin/. Run: task tools"
+    cmds:
+      - '"{{.ACTIONLINT}}" -shellcheck= -pyflakes='
+
   test:
     desc: Run unit tests in every go.work module
     cmds:
       - for: { var: MODULES }
         cmd: go -C "{{.ITEM}}" test ./...
 
+  # The race detector needs cgo, and cgo needs a C compiler. CI runners have
+  # one; on a machine without it, use test:race:docker.
+  test:race:
+    desc: Run unit tests with the race detector in every go.work module (needs a C compiler)
+    preconditions:
+      - sh: test "$(go env CGO_ENABLED)" = 1
+        msg: "-race needs cgo, and cgo is off (no C compiler found?). Install a C compiler, or run: task test:race:docker"
+    cmds:
+      - for: { var: MODULES }
+        cmd: go -C "{{.ITEM}}" test -race ./...
+
+  # Runs `go test -race` in the official golang image at the version of the
+  # toolchain directive in go.work, so the host needs Docker but no C compiler.
+  # The repository is mounted at the same path as on the host, so MODULES
+  # works unchanged. The container runs as the current user, so nothing in the
+  # working tree becomes owned by root. The module and build caches live in one
+  # named volume mounted at /go: the image creates /go with mode 1777 and Docker
+  # copies it into a new empty volume, so the current user can write there.
+  # A volume mounted at a path the image does not have would be owned by root.
+  test:race:docker:
+    desc: Run unit tests with the race detector in Docker in every go.work module (needs Docker, no C compiler)
+    deps: [docker:check]
+    cmds:
+      - for: { var: MODULES }
+        cmd: >-
+          docker run --rm
+          --user "$(id -u):$(id -g)"
+          --env HOME=/tmp
+          --env GOTOOLCHAIN=local
+          --env CGO_ENABLED=1
+          --env GOMODCACHE=/go/pkg/mod
+          --env GOCACHE=/go/cache
+          --volume "{{.GO_CACHE_VOLUME}}:/go"
+          --volume "{{.ROOT_DIR}}:{{.ROOT_DIR}}"
+          --workdir "{{.ROOT_DIR}}"
+          "golang:{{.GO_VERSION}}"
+          go -C "{{.ITEM}}" test -race ./...
+
+  docker:check:
+    internal: true
+    preconditions:
+      - sh: docker info >/dev/null 2>&1
+        msg: "Docker is not available: 'docker info' failed. Start Docker; test:race:docker and the integration tests need it."
+
   # Integration tests live in <module>/tests/ and carry //go:build integration
   # (docs/architecture/README.md §12). A module without tests/ has none and is
   # skipped, because `go test ./tests/...` fails when the directory is missing.
+  # -count=1 bypasses the test cache: it does not track the Docker images and
+  # containers the tests use, so a cached result could hide a change there.
   test:integration:
     desc: Run integration tests (needs Docker) in every go.work module that has a tests/ directory
     cmds:
       - for: { var: MODULES }
         cmd: |
           if [ -d "{{.ITEM}}/tests" ]; then
-            go -C "{{.ITEM}}" test -tags=integration ./tests/...
+            go -C "{{.ITEM}}" test -count=1 -tags=integration ./tests/...
           else
             echo "{{.ITEM}}: no tests/ directory, no integration tests"
           fi
@@ -103,3 +183,16 @@ tasks:
     cmds:
       - for: { var: MODULES }
         cmd: cd "{{.ITEM}}" && "{{.GOLANGCI_LINT}}" fmt ./...
+
+  # The local counterpart of CI, and the only place that lists the checks.
+  # Unit tests run with the race detector in Docker, so no C compiler is
+  # needed. Docker is checked first: without it the run fails instead of
+  # skipping checks. The checks run in order and stop at the first failure.
+  check:
+    desc: Run the CI checks locally (lint, lint:actions, test:race:docker, test:integration); accepts MODULES
+    cmds:
+      - task: docker:check
+      - task: lint
+      - task: lint:actions
+      - task: test:race:docker
+      - task: test:integration

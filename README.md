@@ -16,20 +16,29 @@ Prerequisites:
 - **[Task](https://taskfile.dev) v3**, at least the version pinned in [`.tool-versions`](.tool-versions):
   `go install github.com/go-task/task/v3/cmd/task@v<version>`
 - `curl`, used to download pinned binaries.
-- **Docker**, for integration tests (testcontainers).
+- **Docker**, for integration tests (testcontainers) and for unit tests with the race detector. A C compiler is not needed: `-race` needs cgo, so `task test:race:docker` runs the tests in the `golang` image.
 
 Then, from the repository root:
 
 ```sh
 task tools             # install pinned binaries into .bin/ and check the environment
-task lint              # golangci-lint in every Go module
-task test              # unit tests in every Go module
-task test:integration  # integration tests in every Go module (needs Docker)
+task check             # run locally what CI checks (needs Docker); one module: task check MODULES=platform
 task shared:proto:gen  # regenerate code from the proto contracts in shared/
 task --list            # all available tasks
 ```
 
-Other tools are not installed globally: `golangci-lint` lives in the gitignored `.bin/` at the version from `.tool-versions`, and Go tools run with `go tool` at the versions from `tools/go.mod`. After a version changes in `.tool-versions`, run `task tools` again.
+`task check` runs these tasks in order and stops at the first failure; each of them can also run on its own:
+
+```sh
+task lint              # golangci-lint in every Go module
+task lint:actions      # actionlint on the GitHub Actions workflows
+task test:race:docker  # unit tests with the race detector, in Docker
+task test:integration  # integration tests in every Go module (needs Docker), never cached
+```
+
+`task test` runs unit tests without the race detector, and `task test:race` runs them with it on the host, if a C compiler is installed. Unit tests in CI use `task test:race`. The module and build caches of `task test:race:docker` stay in the Docker volume `merch-store-go`; `docker volume rm merch-store-go` clears them.
+
+Other tools are not installed globally: `golangci-lint` and `actionlint` live in the gitignored `.bin/` at the version from `.tool-versions`, and Go tools run with `go tool` at the versions from `tools/go.mod`. After a version changes in `.tool-versions`, run `task tools` again.
 
 ### Editor setup
 
