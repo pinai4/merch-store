@@ -1,0 +1,246 @@
+# CI of the repository (docs/architecture/README.md §12). Jobs are
+# path-filtered (ADR 0001): each one runs only when a change can affect it.
+#
+# changes     compares the change with its base once and decides what runs:
+#             the Go modules (.github/scripts/changed-go-modules.sh), the
+#             contract checks and actionlint.
+# module      runs `task lint`, `task test:race` and `task test:integration`
+#             for each selected module. Unit tests run with the race detector
+#             (the runner has gcc, which cgo needs); integration tests bypass
+#             the test cache and run only after the unit tests pass; the runner
+#             already has Docker.
+# proto       runs buf lint, buf breaking against the base commit and the drift
+#             check of the shared module (§8.3): regenerate everything and fail
+#             if the committed files differ.
+# actionlint  lints the workflows in .github/workflows/ with `task lint:actions`.
+# ci          always runs and fails if any job above failed; it is the check to
+#             make required, because the jobs above are skipped or renamed from
+#             one change to the next (a required check that never runs stays
+#             pending).
+#
+# The pull request title is checked by the separate pr-title workflow: it
+# reacts to title edits, which must not re-run these jobs.
+#
+# Versions come from the repository: Go from the toolchain directive in go.work,
+# task, golangci-lint and actionlint from .tool-versions, buf and the plugins
+# from tools/go.mod. Actions are pinned to commit SHAs.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One group per pull request: a new push cancels the run of the superseded
+# commit. A push to main gets a group per commit, so every commit on main keeps
+# its own result.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    outputs:
+      modules: ${{ steps.select.outputs.modules }}
+      proto: ${{ steps.select.outputs.proto }}
+      base: ${{ steps.select.outputs.base }}
+      actionlint: ${{ steps.select.outputs.actionlint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # changed-go-modules.sh reads the module list with `go work edit`.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+
+      - name: Select
+        id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Paths that can change the contracts or the way they are checked and
+          # generated: the module itself, the pinned tools, and the files that
+          # define how buf runs.
+          proto_pattern='^(shared/|tools/)|^(Taskfile\.yml|go\.work|go\.work\.sum|\.tool-versions|\.github/workflows/ci\.yml)$'
+          # The workflows, and the files that pin and run actionlint.
+          actionlint_pattern='^\.github/workflows/|^(Taskfile\.yml|\.tool-versions)$'
+
+          # A push without a usable previous commit (a new branch or a
+          # rewritten history) has nothing to compare with: run everything,
+          # but buf breaking has no base.
+          if [[ $BASE =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "No base commit to compare with; running every job without buf breaking."
+            modules=$(.github/scripts/changed-go-modules.sh --all)
+            {
+              echo "modules=$modules"
+              echo "proto=true"
+              echo "base="
+              echo "actionlint=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed=$(git diff --name-only "$BASE...$HEAD")
+          echo "Changed files ($BASE...$HEAD):"
+          sed 's/^/  /' <<< "$changed"
+
+          modules=$(.github/scripts/changed-go-modules.sh <<< "$changed")
+          proto=false
+          if grep -Eq "$proto_pattern" <<< "$changed"; then proto=true; fi
+          actionlint=false
+          if grep -Eq "$actionlint_pattern" <<< "$changed"; then actionlint=true; fi
+
+          echo "Go modules: $modules"
+          echo "Contract checks: $proto"
+          echo "actionlint: $actionlint"
+          {
+            echo "modules=$modules"
+            echo "proto=$proto"
+            echo "base=$BASE"
+            echo "actionlint=$actionlint"
+          } >> "$GITHUB_OUTPUT"
+
+  module:
+    name: module (${{ matrix.dir }})
+    needs: changes
+    if: needs.changes.outputs.modules != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.changes.outputs.modules) }}
+    env:
+      MODULE: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            go.work
+            **/go.mod
+            **/go.sum
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      - name: Install golangci-lint
+        run: task tools:install:golangci-lint
+
+      - name: Lint
+        run: task lint MODULES="$MODULE"
+
+      - name: Test
+        run: task test:race MODULES="$MODULE"
+
+      - name: Integration test
+        run: task test:integration MODULES="$MODULE"
+
+  proto:
+    name: proto
+    needs: changes
+    if: needs.changes.outputs.proto == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      # Full history: buf breaking reads the base commit from the local .git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            go.work
+            **/go.mod
+            **/go.sum
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      - name: buf lint
+        run: task shared:proto:lint
+
+      - name: buf breaking
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          if [[ -z $BASE ]]; then
+            echo "No base commit; skipping buf breaking."
+            exit 0
+          fi
+          task shared:proto:breaking AGAINST="$BASE"
+
+      # Regenerates every artifact under shared/gen/ (Go code, OpenAPI, the
+      # Envoy descriptor set) and fails on any difference, including new files
+      # that were never committed.
+      - name: Drift check
+        run: |
+          task shared:proto:gen
+          if [[ -n $(git status --porcelain) ]]; then
+            echo "::error::Generated files differ from the proto sources. Run 'task shared:proto:gen' and commit the result."
+            git status --short
+            git diff --stat
+            exit 1
+          fi
+          echo "Generated files match the proto sources."
+
+  actionlint:
+    name: actionlint
+    needs: changes
+    if: needs.changes.outputs.actionlint == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # actionlint is built with `go install`; its dependencies are not in the
+      # repository's go.sum files, so the module cache would not help.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      - name: Install actionlint
+        run: task tools:install:actionlint
+
+      - name: actionlint
+        run: task lint:actions
+
+  ci:
+    name: ci
+    needs: [changes, module, proto, actionlint]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          MODULE: ${{ needs.module.result }}
+          PROTO: ${{ needs.proto.result }}
+          ACTIONLINT: ${{ needs.actionlint.result }}
+        run: |
+          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT"
+          # A job is skipped when the change cannot affect it.
+          [[ $CHANGES == success ]] || exit 1
+          for result in "$MODULE" "$PROTO" "$ACTIONLINT"; do
+            [[ $result == success || $result == skipped ]] || exit 1
+          done

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Selects the go.work modules that CI lints and tests (.github/workflows/go.yml).
+# Selects the go.work modules that CI lints and tests (.github/workflows/ci.yml).
 #
 # Reads changed file paths, one per line and relative to the repository root,
 # from stdin. Prints the selected module directories as a compact JSON array,
@@ -21,7 +21,7 @@ GLOBAL_FILES=(
   .golangci.yml
   .tool-versions
   Taskfile.yml
-  .github/workflows/go.yml
+  .github/workflows/ci.yml
   .github/scripts/changed-go-modules.sh
 )
 
