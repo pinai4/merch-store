@@ -483,7 +483,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 - Required checks: `golangci-lint` (including `depguard`), unit tests with the race detector, integration tests, `buf lint` and `buf breaking`, generated-code drift check, image build, and a Conventional Commits check of the PR title, which becomes the squash commit message.
 - Test levels:
   - unit — `domain` and `usecase`;
-  - integration — adapters against real dependencies with testcontainers;
+  - integration — adapters against real dependencies with testcontainers; `platform/testcontainers` has a helper package per dependency (`pgtest`: an isolated Postgres database with the service's migrations applied);
   - `platform` — every package has tests of its public behaviour, focused on its contract (for example error aggregation in `config`, shutdown order and timeouts in `closer`, token and role checks in `auth`). Pure wiring is not tested branch by branch. A package that talks to an external system is tested against a real or in-process dependency (testcontainers, `httptest`, `bufconn`) rather than mocks. Its integration tests follow the unit/integration split below (`platform/tests/<package>/`, build tag `integration`). Assertions use `testify` (`require`, `assert`);
   - end-to-end — a few browser scenarios (Playwright, `tests/e2e/`) against the whole system in Kind. Unit and integration tests live inside each service; end-to-end tests belong to no service and talk to the system only through the browser and the public API. The Stripe hosted page is not automated: the scenario stops at the redirect and the payment is simulated with a test webhook.
 - Unit and integration tests are separated by location and build tag:
