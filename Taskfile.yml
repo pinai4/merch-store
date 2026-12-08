@@ -10,11 +10,15 @@ version: "3"
 # so `curl ... | sh` stops when the download fails.
 set: [pipefail]
 
-# Per-module task files, namespaced by module: `task shared:proto:gen`.
+# Per-module task files, namespaced by module: `task shared:proto:gen`, and
+# the local compose stack: `task compose:up`.
 includes:
   shared:
     taskfile: ./shared
     dir: ./shared
+  compose:
+    taskfile: ./deploy/compose
+    dir: ./deploy/compose
 
 vars:
   BIN: "{{.ROOT_DIR}}/.bin"
@@ -157,7 +161,7 @@ tasks:
     internal: true
     preconditions:
       - sh: docker info >/dev/null 2>&1
-        msg: "Docker is not available: 'docker info' failed. Start Docker; test:race:docker and the integration tests need it."
+        msg: "Docker is not available: 'docker info' failed. Start Docker; test:race:docker, the integration tests and the compose tasks need it."
 
   # Integration tests live in <module>/tests/ and carry //go:build integration
   # (docs/architecture/README.md §12). A module without tests/ has none and is

@@ -1,0 +1,32 @@
+# Tasks of the local compose stack (docs/architecture/README.md §11). Included
+# from the root Taskfile as `compose:`, with deploy/compose/ as the working
+# directory: `task compose:up`. See README.md in this directory.
+version: "3"
+
+tasks:
+  env:check:
+    internal: true
+    preconditions:
+      - sh: test -f .env
+        msg: "deploy/compose/.env is missing. Create it from the example: cp deploy/compose/.env.example deploy/compose/.env"
+
+  up:
+    desc: Start the local stack (Postgres) and wait until every container is healthy
+    deps: [":docker:check", env:check]
+    cmds:
+      - docker compose up -d --wait --wait-timeout 120
+
+  down:
+    desc: Stop and remove the local stack containers; volumes and data are kept
+    deps: [":docker:check"]
+    cmds:
+      - docker compose down --remove-orphans
+
+  # The Postgres init scripts run only with an empty data directory, so this
+  # is the way to recreate the service databases.
+  reset:
+    desc: Remove the local stack containers and volumes, then start it again with empty databases
+    deps: [":docker:check", env:check]
+    cmds:
+      - docker compose down --volumes --remove-orphans
+      - task: up
