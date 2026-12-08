@@ -40,6 +40,15 @@ task test:integration  # integration tests in every Go module (needs Docker), ne
 
 Other tools are not installed globally: `golangci-lint` and `actionlint` live in the gitignored `.bin/` at the version from `.tool-versions`, and Go tools run with `go tool` at the versions from `tools/go.mod`. After a version changes in `.tool-versions`, run `task tools` again.
 
+### Local stack
+
+The infrastructure of the local loop runs in docker-compose; Go services and web apps run from the host. Setup, tasks and the port registry: [`deploy/compose/README.md`](deploy/compose/README.md).
+
+```sh
+cp deploy/compose/.env.example deploy/compose/.env   # once
+task compose:up        # start and wait until healthy; compose:down stops, compose:reset recreates the databases
+```
+
 ### Editor setup
 
 Integration tests carry the build tag `integration` ([§12](docs/architecture/README.md#12-development-process)). Without the tag the editor's Go tooling ignores these files: no completion, no diagnostics. Enable it once in your editor; the settings are not committed.
@@ -58,5 +67,6 @@ Integration tests carry the build tag `integration` ([§12](docs/architecture/RE
 
 - [Architecture](docs/architecture/README.md)
 - [Architecture decisions](docs/architecture/adr/README.md)
+- [Local compose stack](deploy/compose/README.md)
 - [Issue tracker conventions](docs/process/issue-tracker.md)
 - [Working with AI agents](docs/agents/README.md)
