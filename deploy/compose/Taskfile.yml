@@ -11,16 +11,27 @@ tasks:
         msg: "deploy/compose/.env is missing. Create it from the example: cp deploy/compose/.env.example deploy/compose/.env"
 
   up:
-    desc: Start the local stack (Postgres, Envoy) and wait until every container is healthy
+    desc: Start the local stack (Postgres, Keycloak, Envoy) and wait until every container is healthy; Keycloak starts from a new container with the realm from deploy/keycloak/
     deps: [":docker:check", env:check]
     cmds:
+      # Keycloak imports the realm only into an empty database, so its
+      # container and data volume are removed first. Unexported realm changes
+      # made in the admin console are lost.
+      - task: keycloak:remove
       - docker compose up -d --wait --wait-timeout 120
 
   down:
-    desc: Stop and remove the local stack containers; volumes and data are kept
+    desc: Stop and remove the local stack containers; Postgres data is kept, Keycloak data is removed
     deps: [":docker:check"]
     cmds:
+      # The anonymous data volume of Keycloak would otherwise stay behind.
+      - task: keycloak:remove
       - docker compose down --remove-orphans
+
+  keycloak:remove:
+    internal: true
+    cmds:
+      - docker compose rm --stop --force --volumes keycloak
 
   # The Postgres init scripts run only with an empty data directory, so this
   # is the way to recreate the service databases.
@@ -41,3 +52,69 @@ tasks:
     deps: [":docker:check", env:check]
     cmds:
       - docker compose run --rm --no-deps envoy --mode validate -c /etc/envoy/envoy.yaml
+
+  # Writes the merch realm of the running Keycloak to deploy/keycloak/: the
+  # realm to merch-realm.json, the users to merch-users-0.json, so that an
+  # environment without dev users can leave that file out. `kc.sh export`
+  # needs the database to itself and H2 allows one process, so Keycloak is
+  # stopped, a one-off container of the same image exports from its data
+  # volume, and Keycloak is started again with the same data.
+  #
+  # jq normalizes the export:
+  #   - it removes the realm keys (components of type KeyProvider): they hold
+  #     the private signing keys, which must not be in the repository, and
+  #     Keycloak generates new ones when it imports a realm without them;
+  #   - it sorts allowed-protocol-mapper-types, a list Keycloak writes in a
+  #     different order on every export.
+  # So an unchanged realm gives no diff.
+  keycloak:export:
+    desc: Export the merch realm and its users from the running Keycloak into deploy/keycloak/
+    deps: [":docker:check", env:check]
+    preconditions:
+      - sh: command -v jq >/dev/null
+        msg: "jq is missing: compose:keycloak:export uses it to normalize the export. Install jq."
+    cmds:
+      - |
+        set -eu
+        id="$(docker compose ps -q keycloak)"
+        if [ -z "$id" ]; then
+          echo "Keycloak is not running. Start it with: task compose:up" >&2
+          exit 1
+        fi
+        image="$(docker inspect -f '{{"{{.Config.Image}}"}}' "$id")"
+        exporter=merch-store-keycloak-export
+        out="$(mktemp -d)"
+        docker rm -f "$exporter" >/dev/null 2>&1 || true
+        docker compose stop keycloak
+        trap 'rm -rf "$out"; docker rm -f "$exporter" >/dev/null 2>&1 || true; docker compose up -d --no-recreate --wait --wait-timeout 120 keycloak' EXIT
+        docker create --name "$exporter" --volumes-from "$id" "$image" \
+          export --dir /tmp/export --realm merch --users different_files >/dev/null
+        docker start -a "$exporter"
+        docker cp -q "$exporter:/tmp/export/." "$out/"
+        # Fewer users can mean fewer files; do not keep stale ones.
+        rm -f ../keycloak/merch-users-*.json
+        for f in "$out"/*.json; do
+          jq 'del(.components["org.keycloak.keys.KeyProvider"]?)
+              | walk(if type == "object" and has("allowed-protocol-mapper-types")
+                     then .["allowed-protocol-mapper-types"] |= sort else . end)' \
+            "$f" > "../keycloak/$(basename "$f")"
+        done
+        echo "Exported the merch realm into deploy/keycloak/. Review the diff and commit it."
+
+  # Dev users have their username as password. A token lives 5 minutes.
+  token:
+    desc: "Print an access token of a dev user of the merch realm through the dev-cli client: task compose:token [-- admin]"
+    silent: true
+    vars:
+      DEV_USER: '{{.CLI_ARGS | default "customer"}}'
+    cmds:
+      - |
+        set -eu
+        if ! resp="$(curl -sS --fail-with-body \
+          --data grant_type=password --data client_id=dev-cli \
+          --data-urlencode "username={{.DEV_USER}}" --data-urlencode "password={{.DEV_USER}}" \
+          http://auth.merch.localhost:8080/realms/merch/protocol/openid-connect/token)"; then
+          echo "$resp" >&2
+          exit 1
+        fi
+        printf '%s\n' "$resp" | sed -nE 's/.*"access_token":"([^"]+)".*/\1/p'

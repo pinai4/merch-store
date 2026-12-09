@@ -27,6 +27,14 @@ static_resources:
               typed_config:
                 "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
                 stat_prefix: ingress_http
+                # Envoy sets X-Forwarded-Proto; this adds X-Forwarded-Port with
+                # the port the client connected to. Keycloak builds the URL of
+                # a request from these headers (KC_PROXY_HEADERS=xforwarded)
+                # and, without the port, assumes the default one, so a browser
+                # request from http://auth.merch.localhost:8080 fails its origin
+                # check. A header set by a trusted proxy in front of Envoy is
+                # kept.
+                append_x_forwarded_port: true
                 access_log:
                   - name: envoy.access_loggers.stdout
                     typed_config:

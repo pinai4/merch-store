@@ -8,6 +8,7 @@ The compose project is named `merch-store`, so its containers and volumes are na
 
 - **Docker** with the Compose plugin (`docker compose`, v2.17 or later: `compose:up` uses `--wait-timeout`).
 - **[Task](https://taskfile.dev) v3**, see the root [`README.md`](../../README.md#getting-started).
+- **curl** for `compose:token`, and **jq** for `compose:keycloak:export`.
 
 ## First start
 
@@ -18,15 +19,17 @@ cp deploy/compose/.env.example deploy/compose/.env   # once; .env is gitignored
 task compose:up
 ```
 
-`.env` holds the host ports and the passwords of the stack. The values in `.env.example` are for local development only. Services do not read this file ([§9](../../docs/architecture/README.md#9-configuration-and-secrets)); each service gets its own configuration.
+`.env` holds the host ports and the passwords of the stack. When `.env.example` gets a new variable, add it to your `.env`; compose names a missing one when it stops. The values in `.env.example` are for local development only. Services do not read this file ([§9](../../docs/architecture/README.md#9-configuration-and-secrets)); each service gets its own configuration.
 
 ## Tasks
 
 | Task | What it does |
 |---|---|
-| `task compose:up` | Starts the stack and returns when every container is healthy (`docker compose up -d --wait`). Fails with a message if `deploy/compose/.env` is missing. |
-| `task compose:down` | Stops and removes the containers. Volumes, and so the data, are kept. |
+| `task compose:up` | Starts the stack and returns when every container is healthy (`docker compose up -d --wait`). Keycloak always starts from a new container, so the realm is the one in the repository ([Keycloak](#keycloak)). Fails with a message if `deploy/compose/.env` is missing. |
+| `task compose:down` | Stops and removes the containers. The Postgres volume, and so its data, is kept; Keycloak data is removed. |
 | `task compose:reset` | Removes the containers and the volumes, then runs `compose:up`: the databases are created again from scratch. |
+| `task compose:keycloak:export` | Exports the `merch` realm and its users from the running Keycloak into `deploy/keycloak/` ([Changing the realm](#changing-the-realm)). |
+| `task compose:token` | Prints an access token of the dev user `customer`; `task compose:token -- admin` for `admin` ([Tokens from the command line](#tokens-from-the-command-line)). |
 | `task compose:envoy:validate` | Checks the Envoy configuration with `envoy --mode validate`, using the image and the mounts of the compose service. CI runs it too. |
 
 For anything else, run `docker compose` from `deploy/compose/`, for example `docker compose logs -f postgres`.
@@ -58,6 +61,65 @@ docker run --rm -it --network host postgres:19.0-alpine \
   psql "postgres://catalog:catalog@localhost:5432/catalog"
 ```
 
+## Keycloak
+
+The identity provider, with one realm `merch` ([§5.4](../../docs/architecture/README.md#54-authentication-and-authorization), ADR [0008](../../docs/architecture/adr/0008-authentication-model.md)). It is reached only through Envoy, on `http://auth.merch.localhost:8080`; its own port is not published on the host.
+
+| What | URL |
+|---|---|
+| Issuer (`AUTH_ISSUER_URL` of the services) | `http://auth.merch.localhost:8080/realms/merch` |
+| Discovery document | `http://auth.merch.localhost:8080/realms/merch/.well-known/openid-configuration` |
+| Account console of a dev user | `http://auth.merch.localhost:8080/realms/merch/account` |
+| Admin console | `http://auth.merch.localhost:8080/admin/`, user `KEYCLOAK_ADMIN_USERNAME` of `.env` |
+
+Keycloak trusts the `X-Forwarded-*` headers from Envoy (`KC_PROXY_HEADERS=xforwarded`). Envoy sends `X-Forwarded-Proto` and `X-Forwarded-Port` (`append_x_forwarded_port` in `envoy.yaml`); without the port Keycloak would take the request for one to port 80 and reject browser requests from `http://auth.merch.localhost:8080` with `Invalid origin`, for example the account console after login.
+
+The issuer is the same for the browser, Envoy and the services (ADR [0011](../../docs/architecture/adr/0011-envoy-in-local-compose.md)): `KC_HOSTNAME` in `compose.yaml` fixes it, whatever host a request comes from. Access tokens carry the audience `merch-api` (`AUTH_AUDIENCE` of the services) and the realm roles in `realm_access.roles`.
+
+### The realm
+
+The realm lives in [`deploy/keycloak/`](../keycloak/) as a Keycloak export: the realm in `merch-realm.json`, the users in `merch-users-0.json`. Keycloak imports both when it starts with an empty database, and `compose:up` always gives it one, so a change made only in the console is lost at the next `compose:up`.
+
+| Part | Contents |
+|---|---|
+| Realm roles | `customer`, `admin` |
+| Client `marketplace` | Confidential, Authorization Code with PKCE `S256` required, no other flows. Redirect URI `http://merch.localhost:8080/api/auth/callback/keycloak`, post-logout redirect `http://merch.localhost:8080/*`, web origin `http://merch.localhost:8080`. Secret `KEYCLOAK_MARKETPLACE_CLIENT_SECRET` in `.env.example` |
+| Client `dev-cli` | Public, direct access grants (username and password) only; for tokens from the command line in local development |
+| Client scope `merch-api` | Audience mapper adding `merch-api` to access tokens; a default scope of `marketplace` and `dev-cli` |
+
+### Dev users
+
+| Username | Password | Realm roles |
+|---|---|---|
+| `customer` | `customer` | `customer` |
+| `admin` | `admin` | `customer`, `admin` |
+
+Both have a verified email and no required actions. The passwords, the client secret and the admin console password are public and for the local stack only. The `admin` user of the `merch` realm is not the administrator of the admin console, who belongs to the `master` realm.
+
+### Tokens from the command line
+
+```sh
+task compose:token              # access token of customer
+task compose:token -- admin     # access token of admin
+curl -H "Authorization: Bearer $(task compose:token)" http://api.merch.localhost:8080/v1/products
+```
+
+A token lives 5 minutes.
+
+### Changing the realm
+
+1. Make the change in the admin console, in the `merch` realm.
+2. Run `task compose:keycloak:export`. It stops Keycloak for about half a minute, exports the realm and the users into `deploy/keycloak/` and starts Keycloak again with the same data.
+3. Review the diff and commit it. An export without changes gives no diff.
+
+The export leaves out the realm keys: Keycloak generates new signing keys on every `compose:up`, so tokens issued before it no longer verify, and no private key is kept in the repository.
+
+Do not edit the JSON by hand unless the change cannot be made in the console. Keycloak writes the file in its own form, and the next export would rewrite a hand-made layout.
+
+### Logging in with curl
+
+Keycloak treats `*.localhost` as a secure context, as browsers do, and sets its login cookies with `Secure` even over HTTP. Chrome and Firefox send them back; curl drops them, so a scripted login through the login form needs the cookies passed by hand with `-H "Cookie: ..."`. `compose:token` does not use cookies.
+
 ## Envoy gateway
 
 Envoy is the single entry point, as in the cluster ([§5.1](../../docs/architecture/README.md#51-external-api), ADR [0004](../../docs/architecture/adr/0004-envoy-grpc-json-transcoding.md), [0011](../../docs/architecture/adr/0011-envoy-in-local-compose.md), [0012](../../docs/architecture/adr/0012-envoy-upstreams-by-service-name.md)). Its configuration is [`deploy/envoy/envoy.yaml`](../envoy/envoy.yaml), the same file in every environment. It listens on host port `8080` and routes by host:
@@ -66,7 +128,7 @@ Envoy is the single entry point, as in the cluster ([§5.1](../../docs/architect
 |---|---|---|
 | `api.merch.localhost` | `catalog:50051` (gRPC) | REST/JSON transcoded to gRPC from [`shared/gen/descriptor/merch.binpb`](../../shared/gen/descriptor/merch.binpb); gRPC errors become a JSON `google.rpc.Status` body. A path that matches no HTTP rule and a raw gRPC call get 404 from Envoy (a gRPC client sees `UNIMPLEMENTED`): the external API is REST only. |
 | `merch.localhost` | `marketplace:3000` | |
-| `auth.merch.localhost` | `keycloak:8080` | The `Host` header is passed unchanged. Returns 503 until Keycloak is added to the stack. |
+| `auth.merch.localhost` | `keycloak:8080` | The `Host` header is passed unchanged. See [Keycloak](#keycloak). |
 | any other host | — | 404 from Envoy. |
 
 The port is fixed: it is part of the public URLs, the Keycloak issuer and the redirect URIs of the realm, so changing it would break login. If `8080` is taken on your machine, free it.
@@ -123,5 +185,6 @@ Ports of the local stack and of the services that run on the host. A service lis
 |---|---|---|---|
 | Envoy | — | `8080` (fixed) | admin `9901`, inside the container only |
 | Postgres | — | — | `5432` (`POSTGRES_PORT`) |
+| Keycloak | — | through Envoy only (`auth.merch.localhost:8080`); `8080` inside the network | management `9000` (health), inside the network only |
 | `catalog` | `50051` | — | — |
 | `marketplace` | — | `3000` | — |
