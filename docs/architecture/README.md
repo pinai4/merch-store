@@ -471,7 +471,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 | local (Kind) | the whole system from the same Helm charts as staging | full-system check, end-to-end tests |
 | staging | any Kubernetes cluster reachable from GitHub Actions through a kubeconfig secret | integration environment |
 
-- Envoy is the entry point in every environment. In compose it reaches services and web apps on the host through `host.docker.internal`; routes and filters are the same as in the cluster, only upstream addresses differ (ADR 0011).
+- Envoy is the entry point in every environment, with the same static configuration (`deploy/envoy/envoy.yaml`) in compose and in the cluster. Upstreams are addressed by service DNS name and cluster port (`catalog:50051`): in the cluster the names are Kubernetes Services, in compose `extra_hosts` resolves them to the host, where services and web apps run (ADR 0011, ADR 0012).
 - One generic Helm chart for Go services with values per service and per environment.
 - Infrastructure uses simple single-replica charts (Kafka in KRaft mode). In production these would be managed services or operators.
 - Stripe webhooks are forwarded locally with the Stripe CLI.
@@ -492,10 +492,10 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 - `golangci-lint` builds with the `integration` tag, so integration tests are linted; editors need the setting described in the root `README.md`.
 - GitHub Actions workflows are linted with actionlint (`task lint:actions`).
 - CI is two GitHub Actions workflows, both started by pull requests:
-  - `ci` (`.github/workflows/ci.yml`), also started by every push to `main`. Its job `changes` compares the change with its base once and selects what runs (ADR 0001): `module`, a matrix that lints and tests each affected Go module (`.github/scripts/changed-go-modules.sh`); `proto`, which runs `buf lint`, `buf breaking` and the drift check when `shared/`, `tools/` or a file that defines how buf runs changed; `actionlint`, when a workflow file, `Taskfile.yml` or `.tool-versions` changed. A push without a usable base commit runs every job. The job `ci` always runs and fails if any job failed; the others pass when they succeed or are skipped;
+  - `ci` (`.github/workflows/ci.yml`), also started by every push to `main`. Its job `changes` compares the change with its base once and selects what runs (ADR 0001): `module`, a matrix that lints and tests each affected Go module (`.github/scripts/changed-go-modules.sh`); `proto`, which runs `buf lint`, `buf breaking` and the drift check when `shared/`, `tools/` or a file that defines how buf runs changed; `actionlint`, when a workflow file, `Taskfile.yml` or `.tool-versions` changed; `envoy`, which runs `envoy --mode validate` on the gateway configuration when `deploy/envoy/`, `deploy/compose/`, the descriptor set or a file that defines how the check runs changed. A push without a usable base commit runs every job. The job `ci` always runs and fails if any job failed; the others pass when they succeed or are skipped;
   - `pr-title`, the Conventional Commits check of the title. It stays separate because it also runs when the title is edited, which must not re-run the `ci` jobs.
 - The ruleset on `main` requires the checks `ci` and `pr-title`; the other jobs are skipped or renamed from one change to the next, and a required check that never runs stays pending.
-- `task check` runs locally what CI checks: `lint`, `lint:actions`, `test:race:docker` and `test:integration`. It is the only place that lists them.
+- `task check` runs locally what CI checks: `lint`, `lint:actions`, `compose:envoy:validate`, `test:race:docker` and `test:integration`. It is the only place that lists them.
 - `Taskfile.yml` in the root includes per-service task files: code generation, lint, tests, migrations, compose up, deploy to Kind. Tool versions are pinned in the repository: Go by the `toolchain` directive in `go.work`, Go tools by `tool` directives in `tools/go.mod` (run with `go tool`), binary tools in `.tool-versions`; `task tools` installs the binaries into the project-local `.bin/`. A Go tool whose dependencies conflict with those of `tools/go.mod` is pinned as a binary tool and built with `go install` (actionlint).
 
 ## 13. Implementation phases

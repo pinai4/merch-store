@@ -22,7 +22,7 @@ Then, from the repository root:
 
 ```sh
 task tools             # install pinned binaries into .bin/ and check the environment
-task check             # run locally what CI checks (needs Docker); one module: task check MODULES=platform
+task check             # run locally what CI checks (needs Docker and deploy/compose/.env); one module: task check MODULES=platform
 task shared:proto:gen  # regenerate code from the proto contracts in shared/
 task --list            # all available tasks
 ```
@@ -32,6 +32,7 @@ task --list            # all available tasks
 ```sh
 task lint              # golangci-lint in every Go module
 task lint:actions      # actionlint on the GitHub Actions workflows
+task compose:envoy:validate  # envoy --mode validate on the gateway configuration (needs deploy/compose/.env)
 task test:race:docker  # unit tests with the race detector, in Docker
 task test:integration  # integration tests in every Go module (needs Docker), never cached
 ```

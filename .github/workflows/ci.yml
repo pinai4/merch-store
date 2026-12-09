@@ -13,6 +13,8 @@
 #             check of the shared module (§8.3): regenerate everything and fail
 #             if the committed files differ.
 # actionlint  lints the workflows in .github/workflows/ with `task lint:actions`.
+# envoy       validates the Envoy configuration with `task compose:envoy:validate`
+#             (envoy --mode validate with the image and mounts of compose).
 # ci          always runs and fails if any job above failed; it is the check to
 #             make required, because the jobs above are skipped or renamed from
 #             one change to the next (a required check that never runs stays
@@ -50,6 +52,7 @@ jobs:
       proto: ${{ steps.select.outputs.proto }}
       base: ${{ steps.select.outputs.base }}
       actionlint: ${{ steps.select.outputs.actionlint }}
+      envoy: ${{ steps.select.outputs.envoy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,6 +77,9 @@ jobs:
           proto_pattern='^(shared/|tools/)|^(Taskfile\.yml|go\.work|go\.work\.sum|\.tool-versions|\.github/workflows/ci\.yml)$'
           # The workflows, and the files that pin and run actionlint.
           actionlint_pattern='^\.github/workflows/|^(Taskfile\.yml|\.tool-versions)$'
+          # The Envoy configuration, the compose service that runs it and the
+          # descriptor set it loads.
+          envoy_pattern='^(deploy/envoy/|deploy/compose/|shared/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
 
           # A push without a usable previous commit (a new branch or a
           # rewritten history) has nothing to compare with: run everything,
@@ -86,6 +92,7 @@ jobs:
               echo "proto=true"
               echo "base="
               echo "actionlint=true"
+              echo "envoy=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -99,15 +106,19 @@ jobs:
           if grep -Eq "$proto_pattern" <<< "$changed"; then proto=true; fi
           actionlint=false
           if grep -Eq "$actionlint_pattern" <<< "$changed"; then actionlint=true; fi
+          envoy=false
+          if grep -Eq "$envoy_pattern" <<< "$changed"; then envoy=true; fi
 
           echo "Go modules: $modules"
           echo "Contract checks: $proto"
           echo "actionlint: $actionlint"
+          echo "Envoy: $envoy"
           {
             echo "modules=$modules"
             echo "proto=$proto"
             echo "base=$BASE"
             echo "actionlint=$actionlint"
+            echo "envoy=$envoy"
           } >> "$GITHUB_OUTPUT"
 
   module:
@@ -225,9 +236,36 @@ jobs:
       - name: actionlint
         run: task lint:actions
 
+  envoy:
+    name: envoy
+    needs: changes
+    if: needs.changes.outputs.envoy == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # task is built with `go install`; nothing else here needs Go.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      # Compose reads only .env; create it the way the first start in
+      # deploy/compose/README.md does.
+      - name: Create .env
+        run: cp deploy/compose/.env.example deploy/compose/.env
+
+      - name: Validate
+        run: task compose:envoy:validate
+
   ci:
     name: ci
-    needs: [changes, module, proto, actionlint]
+    needs: [changes, module, proto, actionlint, envoy]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -237,10 +275,11 @@ jobs:
           MODULE: ${{ needs.module.result }}
           PROTO: ${{ needs.proto.result }}
           ACTIONLINT: ${{ needs.actionlint.result }}
+          ENVOY: ${{ needs.envoy.result }}
         run: |
-          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT"
+          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT, envoy: $ENVOY"
           # A job is skipped when the change cannot affect it.
           [[ $CHANGES == success ]] || exit 1
-          for result in "$MODULE" "$PROTO" "$ACTIONLINT"; do
+          for result in "$MODULE" "$PROTO" "$ACTIONLINT" "$ENVOY"; do
             [[ $result == success || $result == skipped ]] || exit 1
           done

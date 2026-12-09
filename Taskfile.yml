@@ -193,10 +193,11 @@ tasks:
   # needed. Docker is checked first: without it the run fails instead of
   # skipping checks. The checks run in order and stop at the first failure.
   check:
-    desc: Run the CI checks locally (lint, lint:actions, test:race:docker, test:integration); accepts MODULES
+    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, test:race:docker, test:integration); accepts MODULES
     cmds:
       - task: docker:check
       - task: lint
       - task: lint:actions
+      - task: compose:envoy:validate
       - task: test:race:docker
       - task: test:integration
