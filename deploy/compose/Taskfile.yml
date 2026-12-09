@@ -11,7 +11,7 @@ tasks:
         msg: "deploy/compose/.env is missing. Create it from the example: cp deploy/compose/.env.example deploy/compose/.env"
 
   up:
-    desc: Start the local stack (Postgres) and wait until every container is healthy
+    desc: Start the local stack (Postgres, Envoy) and wait until every container is healthy
     deps: [":docker:check", env:check]
     cmds:
       - docker compose up -d --wait --wait-timeout 120
@@ -30,3 +30,14 @@ tasks:
     cmds:
       - docker compose down --volumes --remove-orphans
       - task: up
+
+  # Checks deploy/envoy/envoy.yaml with the image and the mounts of the compose
+  # service, so it validates exactly what `up` runs, including the descriptor
+  # set and the transcoded services listed in it. Nothing is started: the
+  # container exits after the check. Compose reads .env as for `up`; CI creates
+  # it from .env.example first.
+  envoy:validate:
+    desc: Validate the Envoy configuration (envoy --mode validate) with the compose image and mounts
+    deps: [":docker:check", env:check]
+    cmds:
+      - docker compose run --rm --no-deps envoy --mode validate -c /etc/envoy/envoy.yaml

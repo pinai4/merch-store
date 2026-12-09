@@ -471,7 +471,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 | local (Kind) | the whole system from the same Helm charts as staging | full-system check, end-to-end tests |
 | staging | any Kubernetes cluster reachable from GitHub Actions through a kubeconfig secret | integration environment |
 
-- Envoy is the entry point in every environment. In compose it reaches services and web apps on the host through `host.docker.internal`; routes and filters are the same as in the cluster, only upstream addresses differ (ADR 0011).
+- Envoy is the entry point in every environment, with the same static configuration (`deploy/envoy/envoy.yaml`) in compose and in the cluster. Upstreams are addressed by service DNS name and cluster port (`catalog:50051`): in the cluster the names are Kubernetes Services, in compose `extra_hosts` resolves them to the host, where services and web apps run (ADR 0011, ADR 0012).
 - One generic Helm chart for Go services with values per service and per environment.
 - Infrastructure uses simple single-replica charts (Kafka in KRaft mode). In production these would be managed services or operators.
 - Stripe webhooks are forwarded locally with the Stripe CLI.
