@@ -1,0 +1,62 @@
+{
+  "realm": "merch",
+  "users": [
+    {
+      "id": "3d24cd18-ac45-42c5-800f-47083d2c9a5e",
+      "username": "admin",
+      "firstName": "Dev",
+      "lastName": "Admin",
+      "email": "admin@merch.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "createdTimestamp": 1796849307012,
+      "totp": false,
+      "credentials": [
+        {
+          "id": "e50972fe-51ff-45a7-a0ef-f11c18f81f7c",
+          "type": "password",
+          "createdDate": 1796849307069,
+          "secretData": "{\"value\":\"o9Ln5RwJua/y7uYypUd030D8/DSfpUcYxy1X9eNfHWc=\",\"salt\":\"sjMMtyAJQDX5sppO+SmqeA==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "admin",
+        "default-roles-merch",
+        "customer"
+      ],
+      "notBefore": 0,
+      "groups": []
+    },
+    {
+      "id": "cbc1ab21-670e-408b-9578-e248888a0319",
+      "username": "customer",
+      "firstName": "Dev",
+      "lastName": "Customer",
+      "email": "customer@merch.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "createdTimestamp": 1796849306884,
+      "totp": false,
+      "credentials": [
+        {
+          "id": "d7b38639-41f7-45e1-81eb-84550511a5a0",
+          "type": "password",
+          "createdDate": 1796849306985,
+          "secretData": "{\"value\":\"yAsyfNz9gvgs1A7aLJ8M8y2KYeUR1CIuuDH5OMgI7pQ=\",\"salt\":\"j1ro5o3ne7i/kxJYz+iWaQ==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "default-roles-merch",
+        "customer"
+      ],
+      "notBefore": 0,
+      "groups": []
+    }
+  ]
+}
