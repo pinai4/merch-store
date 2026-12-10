@@ -32,16 +32,16 @@ Everything else is installed by the tasks or by Go at the version pinned in the 
 | Dependency | Pinned in | Installed by | How to update |
 |---|---|---|---|
 | Go toolchain | `toolchain` directive in [`go.work`](../../go.work) | Go itself (`GOTOOLCHAIN=auto`); CI with `actions/setup-go` from `go.work` | Change the directive, for example `go work edit -toolchain=go1.27.5`. The `go` directives of `go.work` and the `go.mod` files are the minimum language version; raise them only when the code needs it. |
-| Go tools: buf, protoc-gen-go, protoc-gen-go-grpc, protoc-gen-openapiv2 | `tool` directives and `require` of [`tools/go.mod`](../../tools/go.mod) | `go tool <name>` on first use; `task tools` downloads them | `go -C tools get <module>@<version>`, then `go -C tools mod tidy`, then `task shared:proto:gen` and commit the regenerated files. |
+| Go tools: buf, protoc-gen-go, protoc-gen-go-grpc, protoc-gen-openapiv2 | `tool` directives and `require` of [`tools/go.mod`](../../tools/go.mod) | `go tool <name>` on first use; `task tools` downloads them | `go -C tools get <module>@<version>`, then `go -C tools mod tidy`, then `task shared:proto:gen` and commit the regenerated files. Dependabot opens a pull request only for a known vulnerability, see [Updates](#updates); a bump of a protoc plugin fails the generated-code check in CI, so redo it by hand with the commands above. |
 | Binary tools: golangci-lint, actionlint | [`.tool-versions`](../../.tool-versions) | `task tools` into the gitignored `.bin/`; CI with `task tools:install:<name>` | Change the version, run `task tools`, then `task lint` or `task lint:actions`. |
 | Task | `.tool-versions` (minimum) | by hand, see above; CI with `go install` from `.tool-versions` | Change the version and install it. |
-| Go module dependencies | `go.mod` and `go.sum` of each module (`platform`, `shared`) | Go | `go -C <module> get <dependency>@<version>`, then `go -C <module> mod tidy`. |
+| Go module dependencies | `go.mod` and `go.sum` of each module (`platform`, `shared`) | Go | `go -C <module> get <dependency>@<version>`, then `go -C <module> mod tidy`. Dependabot opens a pull request only for a known vulnerability, see [Updates](#updates). |
 | buf dependencies (googleapis) | [`shared/buf.lock`](../../shared/buf.lock) | buf | `task shared:proto:deps`, then `task shared:proto:gen`. |
 | Docker images of the local stack: Postgres, Keycloak, Envoy | `image:` in [`deploy/compose/compose.yaml`](../../deploy/compose/compose.yaml) | Docker, on `task compose:up` | Change the tag, then `task compose:up` (Postgres: also the test image, see below; a new major version needs `task compose:reset`). |
 | Postgres image of the integration tests | `pgtest.Image` in [`platform/testcontainers/pgtest/pgtest.go`](../../platform/testcontainers/pgtest/pgtest.go) | testcontainers | Together with the compose image, see below. |
 | `golang` image of `test:race:docker` | the `toolchain` directive in `go.work` | Docker | Follows the Go toolchain. |
 | Ryuk image of testcontainers | the `testcontainers-go` version in `platform/go.mod` | testcontainers | Follows `testcontainers-go`. |
-| GitHub Actions | commit SHA in `uses:`, with the version in a comment, in [`.github/workflows/`](../../.github/workflows/) | GitHub | Replace the SHA and the comment with those of the new release tag, then let `actionlint` and CI run. |
+| GitHub Actions | commit SHA in `uses:`, with the version in a comment, in [`.github/workflows/`](../../.github/workflows/) | GitHub | Dependabot, once a month, see [Updates](#updates). By hand: replace the SHA and the comment with those of the new release tag, then let `actionlint` and CI run. |
 
 ### The Postgres image
 
@@ -57,4 +57,19 @@ A version pinned on purpose below the latest release gets a comment with the rea
 
 ## Updates
 
-Everything is updated by hand, with the commands in the table above. Automated updates are tracked in [#80](https://github.com/pinai4/merch-store/issues/80); when they land, this section lists what they cover.
+Dependabot, configured in [`.github/dependabot.yml`](../../.github/dependabot.yml), automates two kinds of updates. Everything else is updated by hand, with the commands in the table above.
+
+| Updated by Dependabot | When | Pull request title |
+|---|---|---|
+| GitHub Actions: every action in `.github/workflows/`, the SHA and its `# vX.Y.Z` comment | Once a month, all actions in one pull request; only releases at least 7 days old | `chore(ci): bump the github-actions group …` |
+| Go module dependencies of `platform`, `shared` and `tools` | Only when a dependency has a known vulnerability (Dependabot security updates), one pull request per update | `chore(deps): bump <module> from <old> to <new> in /<dir>` |
+
+Stays manual: version updates of Go modules, the Go toolchain, the tools in `.tool-versions`, the buf dependencies and the Docker images. Dependabot alerts still report a known vulnerability in any dependency of the dependency graph; the alerts are under Security → Dependabot.
+
+A pull request from Dependabot:
+
+- needs no issue: it is a harmless version bump, see [Work outside the roadmap](issue-tracker.md#work-outside-the-roadmap);
+- is reviewed like any other: read the release notes of the updated dependency, wait for the required checks;
+- is merged with squash as usual; the title already follows Conventional Commits.
+
+If CI fails because the update needs code changes, close the pull request and make the update by hand, in a task of its own.
