@@ -1,0 +1,40 @@
+# Dependabot configuration (docs/process/dependencies.md, "Updates").
+#
+# github-actions  version updates: once a month, all actions in one pull
+#                 request, only releases older than 7 days. The SHA pins in
+#                 .github/workflows/ keep their "# vX.Y.Z" comment; Dependabot
+#                 updates it together with the SHA.
+# gomod           security updates only: open-pull-requests-limit 0 turns off
+#                 version updates. Security updates are enabled in the
+#                 repository settings (Code security) and use this entry for
+#                 the commit message and labels.
+#
+# The commit message prefixes give the pull requests a Conventional Commits
+# title, which the required pr-title check expects. The labels replace the
+# default ones (dependencies, go, github_actions), which are not part of the
+# label set in docs/process/issue-tracker.md.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore(ci)
+    labels: ["type: chore", "area: ci"]
+
+  - package-ecosystem: gomod
+    directories: [/platform, /shared, /tools]
+    # Required by the schema; unused, because version updates are off.
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: chore(deps)
+    labels: ["type: chore"]

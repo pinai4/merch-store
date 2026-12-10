@@ -214,6 +214,7 @@ Eight milestones `Phase 1` … `Phase 8` as described in [Milestones](#milestone
 
 ### Repository settings
 
+- Code security (Settings → Advanced Security): **Dependency graph** enabled (always on for a public repository); **Dependabot alerts** enabled; **Dependabot security updates** enabled; Dependabot version updates come only from [`.github/dependabot.yml`](../../.github/dependabot.yml), see [`dependencies.md`, Updates](dependencies.md#updates).
 - Pull requests: only **squash merge** allowed; default squash commit message is the **pull request title**; **automatically delete head branches**.
 - Ruleset `main-branch-ruleset` (Settings → Rules → Rulesets), target: default branch, enforcement active, no bypass actors:
   - restrict deletions; block force pushes; require linear history;
