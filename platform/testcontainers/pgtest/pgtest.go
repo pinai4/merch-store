@@ -11,8 +11,12 @@ import (
 	"github.com/pinai4/merch-store/platform/migrator"
 )
 
-// image is the Postgres image the database runs in.
-const image = "postgres:19.0-alpine"
+// Image is the Postgres image of the integration tests: the one [Pool] starts,
+// and the one tests that need a database without migrations start themselves.
+// It is the only copy of the tag in Go code. Keep it equal to the image of the
+// postgres service in deploy/compose/compose.yaml and change both together
+// (docs/process/dependencies.md).
+const Image = "postgres:19.0-alpine"
 
 // Pool starts an empty Postgres database, applies migrations to it with
 // [migrator.Up] and returns a pool connected to it. The migration files are
@@ -26,7 +30,7 @@ func Pool(t testing.TB, migrations fs.FS) *pgxpool.Pool {
 
 	requireDocker(t)
 
-	ctr, err := postgres.Run(t.Context(), image,
+	ctr, err := postgres.Run(t.Context(), Image,
 		postgres.BasicWaitStrategies(),
 		// The module already sets fsync=off. Durability is not needed for a
 		// test database that is thrown away.
