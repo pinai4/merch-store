@@ -10,18 +10,13 @@ Go · gRPC · Kafka · PostgreSQL · Redis · Keycloak · Envoy · Next.js · St
 
 ## Getting started
 
-Prerequisites:
-
-- **Go**, any recent release. The exact toolchain is pinned by the `toolchain` directive in [`go.work`](go.work); with the default `GOTOOLCHAIN=auto`, Go downloads it on first use.
-- **[Task](https://taskfile.dev) v3**, at least the version pinned in [`.tool-versions`](.tool-versions):
-  `go install github.com/go-task/task/v3/cmd/task@v<version>`
-- `curl`, used to download pinned binaries.
-- **Docker**, for integration tests (testcontainers) and for unit tests with the race detector. A C compiler is not needed: `-race` needs cgo, so `task test:race:docker` runs the tests in the `golang` image.
+Prerequisites: Go, [Task](https://taskfile.dev) v3, Docker with the Compose plugin, curl and jq. The minimum versions, how to install each tool and where every other version is pinned: [`docs/process/dependencies.md`](docs/process/dependencies.md). A C compiler is not needed: `-race` needs cgo, so `task test:race:docker` runs the tests in the `golang` image.
 
 Then, from the repository root:
 
 ```sh
-task tools             # install pinned binaries into .bin/ and check the environment
+task doctor            # check the tools installed on the host; names what is missing
+task tools             # run task doctor, then install pinned binaries into .bin/
 task check             # run locally what CI checks (needs Docker and deploy/compose/.env); one module: task check MODULES=platform
 task shared:proto:gen  # regenerate code from the proto contracts in shared/
 task --list            # all available tasks
@@ -69,5 +64,6 @@ Integration tests carry the build tag `integration` ([§12](docs/architecture/RE
 - [Architecture](docs/architecture/README.md)
 - [Architecture decisions](docs/architecture/adr/README.md)
 - [Local compose stack](deploy/compose/README.md)
+- [Developer dependencies](docs/process/dependencies.md)
 - [Issue tracker conventions](docs/process/issue-tracker.md)
 - [Working with AI agents](docs/agents/README.md)
