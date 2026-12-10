@@ -61,10 +61,10 @@ Dependabot, configured in [`.github/dependabot.yml`](../../.github/dependabot.ym
 
 | Updated by Dependabot | When | Pull request title |
 |---|---|---|
-| GitHub Actions: every action in `.github/workflows/`, the SHA and its `# vX.Y.Z` comment | Once a month, all actions in one pull request; only releases at least 7 days old | `chore(ci): bump the github-actions group …` |
+| GitHub Actions: every action in `.github/workflows/`, the SHA and its `# vX.Y.Z` comment | Once a month, all actions in one pull request; only releases at least 7 days old. No alerts and no security updates: GitHub raises them only for actions referenced by a version tag, and ours are pinned by SHA, so a vulnerable action is fixed by the monthly update or by hand | `chore(ci): bump the github-actions group …` |
 | Go module dependencies of `platform`, `shared` and `tools` | Only when a dependency has a known vulnerability (Dependabot security updates), one pull request per update | `chore(deps): bump <module> from <old> to <new> in /<dir>` |
 
-Stays manual: version updates of Go modules, the Go toolchain, the tools in `.tool-versions`, the buf dependencies and the Docker images. Dependabot alerts still report a known vulnerability in any dependency of the dependency graph; the alerts are under Security → Dependabot.
+Stays manual: version updates of Go modules, the Go toolchain, the tools in `.tool-versions`, the buf dependencies and the Docker images. Dependabot alerts still report a known vulnerability in any Go module dependency of the dependency graph, not in the SHA-pinned actions; the alerts are under Security and quality → Dependabot.
 
 A pull request from Dependabot:
 
@@ -73,3 +73,22 @@ A pull request from Dependabot:
 - is merged with squash as usual; the title already follows Conventional Commits.
 
 If CI fails because the update needs code changes, close the pull request and make the update by hand, in a task of its own.
+
+## Monitoring
+
+Nothing has to be checked on a schedule: GitHub sends a notification for a new Dependabot alert and for a new Dependabot pull request. No notification means nothing needs attention. The pages below explain a notification, or confirm that all is well.
+
+Alert notifications are a setting of the GitHub account, not of the repository: avatar → Settings → Notifications → Dependabot alerts, "On GitHub" and/or "Email". Pull requests from Dependabot are notified like any other pull request.
+
+| Page | Shows | Healthy | On a problem |
+|---|---|---|---|
+| Security and quality → Dependabot | Open alerts: a known vulnerability in a Go module dependency, with the affected manifest, the severity and the patched version | 0 open | An alert links to the Dependabot pull request with the fix. An alert without a pull request says why, for example no patched version yet, or Dependabot could not build the update: update by hand with the commands of [Pinned in the repository](#pinned-in-the-repository), or wait for a patched version. |
+| Pull requests, filter `is:pr is:open author:app/dependabot` | Updates that Dependabot proposes | No pull request left open | Green checks: read the release notes and squash merge. Failing `ci`: see [Updates](#updates). |
+| Insights → Dependency graph → Dependabot | Whether Dependabot itself works: one row per configured version update; the `github-actions` row is labelled `.github/workflows/ci.yml`; "Recent update jobs" on the row opens its last runs | Recent jobs with a green check; "No PRs affected" means that there was nothing to update | A red job: "view logs", the cause is at the end, for example an error in `.github/dependabot.yml` or a registry that cannot be reached. After a fix, "Check for updates" on the row (shown once "Recent update jobs" is open) runs the check now, without waiting for the schedule. |
+| Actions → Dependabot Updates, Dependency Graph | The same Dependabot runs, and the update of the dependency graph after a change to a `go.mod` file. GitHub manages these workflows: they have no file in the repository and cannot be removed | Green runs | Look at them only when one fails; the logs are the same as on the Dependabot page. |
+
+### When Dependabot runs
+
+- **Version updates** (a newer release, no vulnerability) follow `schedule` in `.github/dependabot.yml`. Only `github-actions` has them; for `gomod`, `open-pull-requests-limit: 0` turns them off.
+- **Alerts and security updates** do not follow `schedule`, and `open-pull-requests-limit` does not limit them. GitHub creates an alert, and a security update pull request when a patched version exists, as soon as it finds a vulnerable version: when the GitHub Advisory Database gets a new advisory, or when a push to `main` brings in a vulnerable version. For `gomod`, the configuration only sets the title prefix and the labels of these pull requests.
+- **GitHub Actions** get neither: alerts exist only for actions referenced by a version tag, and the actions here are pinned by commit SHA. A vulnerable action is replaced by the next monthly version update, or by hand without waiting for it.
