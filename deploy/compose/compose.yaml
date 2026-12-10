@@ -9,6 +9,8 @@ name: merch-store
 
 services:
   postgres:
+    # Change together with pgtest.Image in
+    # platform/testcontainers/pgtest/pgtest.go (docs/process/dependencies.md).
     image: postgres:19.0-alpine
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/compose/.env}

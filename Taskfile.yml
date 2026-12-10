@@ -4,6 +4,8 @@
 #   - Go:              `toolchain` directive in go.work
 #   - Go tools:        `tool` directives in tools/go.mod, run with `go tool <name>`
 #   - binary tools:    .tool-versions; installed into the gitignored .bin/ by `task tools`
+# Every pinned version, the tools installed by hand and how to update them:
+# docs/process/dependencies.md.
 version: "3"
 
 # A pipeline fails when any command in it fails, not only the last one,
@@ -38,8 +40,12 @@ vars:
     sh: awk '$1 == "task" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
   # Directories of the modules listed in go.work, one per line. Override it to
   # run lint, test or fmt in one module, as CI does: `task test MODULES=platform`.
+  # Task evaluates this for every task, so when Go is missing or cannot load
+  # go.work it holds a placeholder instead of failing: `task doctor` still runs
+  # and names the problem, and the tasks that use MODULES fail on the
+  # placeholder directory.
   MODULES:
-    sh: go list -m -f '{{"{{.Dir}}"}}'
+    sh: go list -m -f '{{"{{.Dir}}"}}' 2>/dev/null || echo "go-is-missing-or-unusable-run-task-doctor"
 
 tasks:
   default:
@@ -48,25 +54,71 @@ tasks:
     silent: true
 
   tools:
-    desc: Install pinned binary tools into .bin/, check the task version and download the tools module
-    deps: [tools:check-task, tools:install]
+    desc: Check the host tools (task doctor), install pinned binary tools into .bin/ and download the tools module
     cmds:
+      - task: doctor
+      - task: tools:install
       - go -C "{{.ROOT_DIR}}/tools" mod download
 
-  tools:check-task:
-    internal: true
+  # Checks the tools installed by hand on the host (docs/process/dependencies.md)
+  # and reports every problem in one run. A minimum version is checked where a
+  # task depends on it: Task (.tool-versions) and Docker Compose (--wait-timeout
+  # of compose:up). The other tools are checked for presence only.
+  doctor:
+    desc: Check the tools installed by hand on the host (Go, Task, Docker, Docker Compose, curl, jq)
     silent: true
+    vars:
+      COMPOSE_MIN_VERSION: "2.17.0"
     cmds:
       - |
+        problems=0
+        problem() { echo "- $1" >&2; problems=$((problems + 1)); }
+        # at_least MIN HAVE succeeds when HAVE is MIN or later.
+        at_least() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
+
+        if ! command -v go >/dev/null; then
+          problem "go is missing. Install Go: https://go.dev/doc/install"
+        elif ! err="$(go list -m 2>&1 >/dev/null)"; then
+          # Go too old for toolchain switching, GOTOOLCHAIN=local with a Go
+          # older than go.work, or the toolchain download failed.
+          problem "go cannot load go.work: $err. Install Go 1.21 or later and keep GOTOOLCHAIN=auto, or a Go at least as new as the toolchain in go.work: https://go.dev/doc/install"
+        fi
+
         have="{{.TASK_VERSION}}"
         have="${have#v}"
         have="${have%% *}"
         min="{{.TASK_MIN_VERSION}}"
-        if [ "${have%%.*}" != "3" ] || [ "$(printf '%s\n%s\n' "$min" "$have" | sort -V | head -n1)" != "$min" ]; then
-          echo "task $have is not supported: need 3.x >= $min (pinned in .tool-versions)." >&2
-          echo "Install it with: go install github.com/go-task/task/v3/cmd/task@v$min" >&2
+        if [ "${have%%.*}" != 3 ] || ! at_least "$min" "$have"; then
+          problem "task $have is not supported: need 3.x >= $min (pinned in .tool-versions). Install it with: go install github.com/go-task/task/v3/cmd/task@v$min"
+        fi
+
+        if ! command -v docker >/dev/null; then
+          problem "docker is missing. Install Docker: https://docs.docker.com/get-started/get-docker/"
+        else
+          if ! docker info >/dev/null 2>&1; then
+            problem "the Docker daemon is not reachable: 'docker info' failed. Start Docker."
+          fi
+          compose="$(docker compose version --short 2>/dev/null || true)"
+          compose="${compose#v}"
+          min="{{.COMPOSE_MIN_VERSION}}"
+          if [ -z "$compose" ]; then
+            problem "the Docker Compose plugin is missing ('docker compose' failed). Install it: https://docs.docker.com/compose/install/"
+          elif ! at_least "$min" "$compose"; then
+            problem "Docker Compose $compose is too old: need $min or later. Update it: https://docs.docker.com/compose/install/"
+          fi
+        fi
+
+        for tool in curl jq; do
+          if ! command -v "$tool" >/dev/null; then
+            problem "$tool is missing. Install it with the package manager of your system."
+          fi
+        done
+
+        if [ "$problems" -gt 0 ]; then
+          echo "task doctor: $problems problem(s) found, see docs/process/dependencies.md." >&2
           exit 1
         fi
+        echo "task doctor: all host tools are in place."
 
   tools:install:
     desc: Install the binary tools (golangci-lint, actionlint) into .bin/ at the versions pinned in .tool-versions

@@ -15,9 +15,8 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/pinai4/merch-store/platform/migrator"
+	"github.com/pinai4/merch-store/platform/testcontainers/pgtest"
 )
-
-const postgresImage = "postgres:19.0-alpine"
 
 //go:embed testdata
 var testdata embed.FS
@@ -68,10 +67,12 @@ func TestUpConcurrentCalls(t *testing.T) {
 }
 
 // startPostgres starts an empty Postgres and returns a pool connected to it.
+// It does not use [pgtest.Pool], which applies migrations: these tests apply
+// them themselves.
 func startPostgres(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	ctr, err := postgres.Run(t.Context(), postgresImage, postgres.BasicWaitStrategies())
+	ctr, err := postgres.Run(t.Context(), pgtest.Image, postgres.BasicWaitStrategies())
 	testcontainers.CleanupContainer(t, ctr)
 	require.NoError(t, err, "start postgres container")
 

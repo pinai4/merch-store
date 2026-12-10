@@ -6,9 +6,7 @@ The compose project is named `merch-store`, so its containers and volumes are na
 
 ## Prerequisites
 
-- **Docker** with the Compose plugin (`docker compose`, v2.17 or later: `compose:up` uses `--wait-timeout`).
-- **[Task](https://taskfile.dev) v3**, see the root [`README.md`](../../README.md#getting-started).
-- **curl** for `compose:token`, and **jq** for `compose:keycloak:export`.
+The tools installed on the host, with their minimum versions, are listed in [`docs/process/dependencies.md`](../../docs/process/dependencies.md#installed-by-hand); `task doctor` checks them. The stack needs Docker with the Compose plugin, Task, and curl and jq for `compose:token` and `compose:keycloak:export`.
 
 ## First start
 
@@ -54,11 +52,10 @@ postgres://catalog:catalog@localhost:5432/catalog
 
 The init script runs only once per volume. After a change to it, or to a password in `.env`, run `task compose:reset`; this deletes all local data.
 
-To open `psql` without installing it on the host (Linux; `--network host` makes `localhost` the host):
+To open `psql` without installing it on the host, run it in the Postgres container, from `deploy/compose/` with the stack running; `localhost:5432` is the server inside the container, whatever `POSTGRES_PORT` is:
 
 ```sh
-docker run --rm -it --network host postgres:19.0-alpine \
-  psql "postgres://catalog:catalog@localhost:5432/catalog"
+docker compose exec postgres psql "postgres://catalog:catalog@localhost:5432/catalog"
 ```
 
 ## Keycloak
