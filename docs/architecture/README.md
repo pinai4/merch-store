@@ -224,6 +224,8 @@ Rules:
 - Roles: `customer`, `admin`.
 - Web apps use Authorization Code + PKCE through Auth.js; tokens are kept server-side in an encrypted httpOnly cookie.
 - Envoy rejects unauthenticated requests on protected routes; every service verifies signature and roles again using `platform` middleware.
+- Default deny on the API host: every route needs a valid access token with the audience `merch-api`, except the public routes, an explicit list in `deploy/envoy/envoy.yaml` (method and path). A new REST method is protected until it is added there. Envoy answers 401 for a missing or invalid token and 403 for a wrong audience, with a JSON `google.rpc.Status` body.
+- Signing keys are rotated in three steps, because Envoy fetches the keys again only when its cache expires (5 minutes), not on an unknown key id: publish the new key without signing with it, make it the active key after the cache time, keep the old key for verification until the tokens it signed have expired.
 - Background work (saga steps, Kafka consumers) uses service tokens obtained with client credentials.
 - Guests are identified by an anonymous session id and can only use catalog and cart.
 
