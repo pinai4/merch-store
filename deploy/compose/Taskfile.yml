@@ -11,13 +11,17 @@ tasks:
         msg: "deploy/compose/.env is missing. Create it from the example: cp deploy/compose/.env.example deploy/compose/.env"
 
   up:
-    desc: Start the local stack (Postgres, Keycloak, Envoy) and wait until every container is healthy; Keycloak starts from a new container with the realm from deploy/keycloak/
+    desc: Start the local stack (Postgres, Keycloak, Envoy) and wait until every container is healthy; Keycloak starts from a new container with the realm from deploy/keycloak/ and Envoy from a new one that fetches its keys
     deps: [":docker:check", env:check]
     cmds:
       # Keycloak imports the realm only into an empty database, so its
       # container and data volume are removed first. Unexported realm changes
       # made in the admin console are lost.
       - task: keycloak:remove
+      # The new Keycloak has new signing keys, and a running Envoy would
+      # reject its tokens until its key cache expires (envoy.yaml,
+      # cache_duration). Envoy keeps no state, so it is recreated too.
+      - docker compose rm --stop --force envoy
       - docker compose up -d --wait --wait-timeout 120
 
   down:

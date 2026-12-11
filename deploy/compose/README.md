@@ -23,7 +23,7 @@ task compose:up
 
 | Task | What it does |
 |---|---|
-| `task compose:up` | Starts the stack and returns when every container is healthy (`docker compose up -d --wait`). Keycloak always starts from a new container, so the realm is the one in the repository ([Keycloak](#keycloak)). Fails with a message if `deploy/compose/.env` is missing. |
+| `task compose:up` | Starts the stack and returns when every container is healthy (`docker compose up -d --wait`). Keycloak always starts from a new container, so the realm is the one in the repository ([Keycloak](#keycloak)); Envoy too, so it fetches the new signing keys ([JWT validation](#jwt-validation)). Fails with a message if `deploy/compose/.env` is missing. |
 | `task compose:down` | Stops and removes the containers. The Postgres volume, and so its data, is kept; Keycloak data is removed. |
 | `task compose:reset` | Removes the containers and the volumes, then runs `compose:up`: the databases are created again from scratch. |
 | `task compose:keycloak:export` | Exports the `merch` realm and its users from the running Keycloak into `deploy/keycloak/` ([Changing the realm](#changing-the-realm)). |
@@ -123,7 +123,7 @@ Envoy is the single entry point, as in the cluster ([§5.1](../../docs/architect
 
 | Host | Upstream | Notes |
 |---|---|---|
-| `api.merch.localhost` | `catalog:50051` (gRPC) | REST/JSON transcoded to gRPC from [`shared/gen/descriptor/merch.binpb`](../../shared/gen/descriptor/merch.binpb); gRPC errors become a JSON `google.rpc.Status` body. A path that matches no HTTP rule and a raw gRPC call get 404 from Envoy (a gRPC client sees `UNIMPLEMENTED`): the external API is REST only. |
+| `api.merch.localhost` | `catalog:50051` (gRPC) | REST/JSON transcoded to gRPC from [`shared/gen/descriptor/merch.binpb`](../../shared/gen/descriptor/merch.binpb); gRPC errors become a JSON `google.rpc.Status` body. A JWT is required except on the public routes ([JWT validation](#jwt-validation)). With a valid token, a path that matches no HTTP rule and a raw gRPC call get 404 from Envoy (a gRPC client sees `UNIMPLEMENTED`): the external API is REST only; without one, 401 (`UNAUTHENTICATED`). |
 | `merch.localhost` | `marketplace:3000` | |
 | `auth.merch.localhost` | `keycloak:8080` | The `Host` header is passed unchanged. See [Keycloak](#keycloak). |
 | any other host | — | 404 from Envoy. |
@@ -131,6 +131,28 @@ Envoy is the single entry point, as in the cluster ([§5.1](../../docs/architect
 The port is fixed: it is part of the public URLs, the Keycloak issuer and the redirect URIs of the realm, so changing it would break login. If `8080` is taken on your machine, free it.
 
 When an upstream is not running, Envoy answers 503, for example `GET http://api.merch.localhost:8080/v1/products` without `catalog`.
+
+### JWT validation
+
+The API host is default deny ([§5.4](../../docs/architecture/README.md#54-authentication-and-authorization)): Envoy checks the access token of every request with the `jwt_authn` filter, except on the public routes, and passes the `Authorization` header on to the service, which verifies the token again. The marketplace and Keycloak hosts are not checked.
+
+- **Public routes** are listed in [`deploy/envoy/envoy.yaml`](../envoy/envoy.yaml), on the `api` virtual host, by method and path; the list is the only place to add one. Now: `GET /v1/products` and `GET /v1/products/{id}`.
+- **Token:** only from `Authorization: Bearer <token>`, issued by the `merch` realm (issuer `http://auth.merch.localhost:8080/realms/merch`) with the audience `merch-api`. `task compose:token` gives one.
+- **Errors** have a JSON `google.rpc.Status` body:
+
+  | Case | Status | Body |
+  |---|---|---|
+  | No token, a bad signature, an expired token, a wrong issuer | 401 | `{"code":16,"message":"Jwt is missing"}` (the message names the reason) |
+  | A token without the `merch-api` audience | 403 | `{"code":7,"message":"Audiences in Jwt are not allowed"}` |
+
+- **Signing keys:** Envoy fetches them from Keycloak inside the network and keeps them 5 minutes; it does not fetch them again for a token with an unknown key. Keycloak gets new keys on every `compose:up`, so `compose:up` recreates Envoy as well. A restart keeps the keys; if you recreate the Keycloak container another way, run `docker compose restart envoy`, or the new tokens get 401 `Jwks doesn't have key to match kid or alg from Jwt` for up to 5 minutes.
+
+```sh
+curl -i http://api.merch.localhost:8080/v1/orders                  # 401
+curl -i -H "Authorization: Bearer $(task compose:token)" \
+  http://api.merch.localhost:8080/v1/orders                        # 404: passes the check, no such method
+curl -i http://api.merch.localhost:8080/v1/products                # public: 503 without catalog
+```
 
 ### Upstream names
 
