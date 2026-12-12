@@ -10,37 +10,35 @@ tasks:
       - sh: test -f .env
         msg: "deploy/compose/.env is missing. Create it from the example: cp deploy/compose/.env.example deploy/compose/.env"
 
+  # The databases are created once, from deploy/keycloak/ and postgres/init/,
+  # and kept until `reset`; see the "Data and compose:reset" section of
+  # README.md. stack-hash.sh records the files when the Postgres volume is
+  # created, before the init scripts run, and warns when they changed since.
   up:
-    desc: Start the local stack (Postgres, Keycloak, Envoy) and wait until every container is healthy; Keycloak starts from a new container with the realm from deploy/keycloak/ and Envoy from a new one that fetches its keys
+    desc: Start the local stack (Postgres, Keycloak, Envoy) and wait until every container is healthy; warns when deploy/keycloak/ or postgres/init/ changed since the databases were created
     deps: [":docker:check", env:check]
     cmds:
-      # Keycloak imports the realm only into an empty database, so its
-      # container and data volume are removed first. Unexported realm changes
-      # made in the admin console are lost.
-      - task: keycloak:remove
-      # The new Keycloak has new signing keys, and a running Envoy would
-      # reject its tokens until its key cache expires (envoy.yaml,
-      # cache_duration). Envoy keeps no state, so it is recreated too.
-      - docker compose rm --stop --force envoy
+      - |
+        set -eu
+        if docker volume inspect merch-store_postgres-data >/dev/null 2>&1; then
+          ./stack-hash.sh check
+        else
+          ./stack-hash.sh write
+        fi
       - docker compose up -d --wait --wait-timeout 120
 
   down:
-    desc: Stop and remove the local stack containers; Postgres data is kept, Keycloak data is removed
+    desc: Stop and remove the local stack containers; all data is kept
     deps: [":docker:check"]
     cmds:
-      # The anonymous data volume of Keycloak would otherwise stay behind.
-      - task: keycloak:remove
       - docker compose down --remove-orphans
 
-  keycloak:remove:
-    internal: true
-    cmds:
-      - docker compose rm --stop --force --volumes keycloak
-
-  # The Postgres init scripts run only with an empty data directory, so this
-  # is the way to recreate the service databases.
+  # The Postgres init scripts run only with an empty data directory and
+  # Keycloak imports the realm only into an empty database, so this is the way
+  # to apply a change to either. Envoy is recreated too and fetches the new
+  # signing keys of the new realm.
   reset:
-    desc: Remove the local stack containers and volumes, then start it again with empty databases
+    desc: Remove the local stack containers and volumes, then start it again with new databases, the realm from deploy/keycloak/ and the dev users
     deps: [":docker:check", env:check]
     cmds:
       - docker compose down --volumes --remove-orphans
@@ -59,20 +57,23 @@ tasks:
 
   # Writes the merch realm of the running Keycloak to deploy/keycloak/: the
   # realm to merch-realm.json, the users to merch-users-0.json, so that an
-  # environment without dev users can leave that file out. `kc.sh export`
-  # needs the database to itself and H2 allows one process, so Keycloak is
-  # stopped, a one-off container of the same image exports from its data
-  # volume, and Keycloak is started again with the same data.
+  # environment without dev users can leave that file out. Keycloak requires
+  # the server to be stopped for `kc.sh export`, for a consistent export
+  # (https://www.keycloak.org/server/importExport). So Keycloak is stopped, a
+  # one-off container of the compose service exports from the keycloak
+  # database, and Keycloak is started again with the same data.
   #
   # jq normalizes the export:
   #   - it removes the realm keys (components of type KeyProvider): they hold
   #     the private signing keys, which must not be in the repository, and
   #     Keycloak generates new ones when it imports a realm without them;
-  #   - it sorts allowed-protocol-mapper-types, a list Keycloak writes in a
-  #     different order on every export.
-  # So an unchanged realm gives no diff.
+  #   - it sorts the lists Keycloak writes in a different order on every
+  #     export: allowed-protocol-mapper-types, and the composites of a role
+  #     (realm roles, and client roles per client).
+  # So an unchanged realm gives no diff. The files now match the database, so
+  # the realm hash of stack-hash.sh is written again.
   keycloak:export:
-    desc: Export the merch realm and its users from the running Keycloak into deploy/keycloak/
+    desc: Export the merch realm and its users from the running Keycloak into deploy/keycloak/; stops Keycloak for the export
     deps: [":docker:check", env:check]
     preconditions:
       - sh: command -v jq >/dev/null
@@ -80,29 +81,31 @@ tasks:
     cmds:
       - |
         set -eu
-        id="$(docker compose ps -q keycloak)"
-        if [ -z "$id" ]; then
+        if [ -z "$(docker compose ps -q keycloak)" ]; then
           echo "Keycloak is not running. Start it with: task compose:up" >&2
           exit 1
         fi
-        image="$(docker inspect -f '{{"{{.Config.Image}}"}}' "$id")"
         exporter=merch-store-keycloak-export
         out="$(mktemp -d)"
         docker rm -f "$exporter" >/dev/null 2>&1 || true
         docker compose stop keycloak
         trap 'rm -rf "$out"; docker rm -f "$exporter" >/dev/null 2>&1 || true; docker compose up -d --no-recreate --wait --wait-timeout 120 keycloak' EXIT
-        docker create --name "$exporter" --volumes-from "$id" "$image" \
-          export --dir /tmp/export --realm merch --users different_files >/dev/null
-        docker start -a "$exporter"
+        docker compose run --no-deps -T --name "$exporter" keycloak \
+          export --dir /tmp/export --realm merch --users different_files
         docker cp -q "$exporter:/tmp/export/." "$out/"
         # Fewer users can mean fewer files; do not keep stale ones.
         rm -f ../keycloak/merch-users-*.json
         for f in "$out"/*.json; do
           jq 'del(.components["org.keycloak.keys.KeyProvider"]?)
               | walk(if type == "object" and has("allowed-protocol-mapper-types")
-                     then .["allowed-protocol-mapper-types"] |= sort else . end)' \
+                     then .["allowed-protocol-mapper-types"] |= sort else . end)
+              | walk(if type == "object" and (.composites | type) == "object"
+                     then .composites |= ((.realm // empty) |= sort
+                                          | (.client // empty) |= map_values(sort))
+                     else . end)' \
             "$f" > "../keycloak/$(basename "$f")"
         done
+        ./stack-hash.sh write-realm
         echo "Exported the merch realm into deploy/keycloak/. Review the diff and commit it."
 
   # Dev users have their username as password. A token lives 5 minutes.

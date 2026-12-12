@@ -14,8 +14,9 @@ services:
     image: postgres:19.0-alpine
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/compose/.env}
-      # Read by the init script: one variable per service database.
+      # Read by the init script: one variable per database it creates.
       CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?set CATALOG_DB_PASSWORD in deploy/compose/.env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in deploy/compose/.env}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -32,15 +33,25 @@ services:
       retries: 30
       start_period: 30s
 
-  # Identity provider (§5.4, ADR 0008). Imports the merch realm from
-  # deploy/keycloak/ on start; see the "Keycloak" section of README.md.
+  # Identity provider (§5.4, ADR 0008, 0013). Keeps its data in the keycloak
+  # database of the postgres service and imports the merch realm from
+  # deploy/keycloak/ into it on the first start; see the "Keycloak" section of
+  # README.md.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
-    # --import-realm skips a realm that already exists, so the realm matches
-    # the repository only in a new container: `task compose:up` removes the
-    # container and its data volume first.
+    # --import-realm skips a realm that already exists, so it imports the
+    # realm only into an empty database. A realm change from the repository is
+    # applied with `task compose:reset`, which recreates the database.
     command: ["start-dev", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
+      # The database and the user are created by postgres/init/.
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in deploy/compose/.env}
       # The issuer and every URL Keycloak builds, the same for the browser,
       # Envoy and the services (ADR 0011). Keycloak is reached through Envoy
       # only; its port is not published on the host.
@@ -55,11 +66,6 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in deploy/compose/.env}
     volumes:
       - ../keycloak:/opt/keycloak/data/import:ro
-      # The dev database (H2). An anonymous volume, not part of the image
-      # layer, only so that `task compose:keycloak:export` can read it from a
-      # second container while Keycloak is stopped: H2 allows one process.
-      # `compose:up` and `compose:down` remove it.
-      - /opt/keycloak/data
     healthcheck:
       # The image has bash but no curl or wget.
       test:
