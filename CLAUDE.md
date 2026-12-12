@@ -7,6 +7,7 @@ Go microservices monorepo with a Next.js frontend. Design is in docs/architectur
 - Frontend is JavaScript only. Do not introduce TypeScript.
 - A service imports only `shared` and `platform`, never another service. `platform` does not import `shared`.
 - Code, comments, commit messages and docs are in English.
+- Docs and comments describe the current state. Steps to move an existing setup to a change (add a variable to `.env`, run a reset once) go into the PR description, not into the docs.
 - An architectural change updates docs/architecture/README.md in the same PR. A significant decision gets a new ADR in docs/architecture/adr/; accepted ADRs are not edited, they are superseded.
 
 ## Agent skills

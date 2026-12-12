@@ -45,13 +45,6 @@ Two directories are applied only to an empty stack:
 
 `compose:up` warns when either directory has changed since the databases were created, and tells you to run `compose:reset`; it does not reset by itself. It compares hashes that it writes to `deploy/compose/.stack-hash` (gitignored) when it creates the Postgres volume ([`stack-hash.sh`](stack-hash.sh)). `compose:keycloak:export` updates the realm hash, because after it the files match the database.
 
-**A stack created before Keycloak moved to Postgres** has a Postgres volume without the `keycloak` database, and the init script does not run on it again, so Keycloak cannot start and `compose:up` fails waiting for it. Move to the new layout once:
-
-1. Add `KEYCLOAK_DB_PASSWORD` from `.env.example` to your `.env`; without it compose stops with `set KEYCLOAK_DB_PASSWORD in deploy/compose/.env`.
-2. Run `task compose:reset`. Local data is lost; the old Keycloak kept none.
-
-Until then `compose:up` also warns that it has no hash in `.stack-hash`.
-
 ## Postgres
 
 One instance with one database and one user per service ([§6 Data ownership](../../docs/architecture/README.md#6-data-ownership), ADR [0005](../../docs/architecture/adr/0005-database-per-service.md)), and one for Keycloak (ADR [0013](../../docs/architecture/adr/0013-keycloak-persists-to-a-database.md)). The init script [`postgres/init/10-service-databases.sh`](postgres/init/10-service-databases.sh) creates them on the first start with an empty volume:
