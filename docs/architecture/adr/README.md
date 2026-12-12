@@ -16,3 +16,4 @@ Each record is short: context, decision, consequences. New decisions get the nex
 | [0010](0010-taskfile.md) | Taskfile as the task runner |
 | [0011](0011-envoy-in-local-compose.md) | Envoy runs in local compose (amends 0009) |
 | [0012](0012-envoy-upstreams-by-service-name.md) | Envoy addresses upstreams by service name; one configuration for compose and the cluster (amends 0011) |
+| [0013](0013-keycloak-persists-to-a-database.md) | Keycloak persists to a database; the realm export is the initial state (amends 0008) |

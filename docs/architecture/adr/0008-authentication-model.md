@@ -1,6 +1,6 @@
 # 0008. Authentication and authorization model
 
-Status: accepted
+Status: accepted. Amended by [0013](0013-keycloak-persists-to-a-database.md).
 
 ## Context
 

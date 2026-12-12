@@ -42,7 +42,7 @@ The infrastructure of the local loop runs in docker-compose; Go services and web
 
 ```sh
 cp deploy/compose/.env.example deploy/compose/.env   # once
-task compose:up        # start and wait until healthy; compose:down stops, compose:reset recreates the databases
+task compose:up        # start and wait until healthy; compose:down stops and keeps the data, compose:reset recreates the databases
 ```
 
 ### Editor setup

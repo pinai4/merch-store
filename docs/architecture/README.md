@@ -219,7 +219,7 @@ Rules:
 
 ### 5.4 Authentication and authorization
 
-- One Keycloak realm `merch`, exported to JSON in the repository and imported on startup in every environment.
+- One Keycloak realm `merch`, exported to JSON in the repository. Keycloak persists to a Postgres database in every environment; the export is the initial state, imported into an empty database (ADR 0013).
 - Clients: `marketplace`, `admin`, plus one confidential client per service for client-credentials calls.
 - Roles: `customer`, `admin`.
 - Web apps use Authorization Code + PKCE through Auth.js; tokens are kept server-side in an encrypted httpOnly cookie.
@@ -476,6 +476,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 - Envoy is the entry point in every environment, with the same static configuration (`deploy/envoy/envoy.yaml`) in compose and in the cluster. Upstreams are addressed by service DNS name and cluster port (`catalog:50051`): in the cluster the names are Kubernetes Services, in compose `extra_hosts` resolves them to the host, where services and web apps run (ADR 0011, ADR 0012).
 - One generic Helm chart for Go services with values per service and per environment.
 - Infrastructure uses simple single-replica charts (Kafka in KRaft mode). In production these would be managed services or operators.
+- Locally, all data of the stack, Keycloak's included, is kept between restarts. The Keycloak realm and the Postgres init scripts are applied only to an empty stack, so a change to either is applied by recreating the stack (`task compose:reset`), which deletes local data (ADR 0013).
 - Stripe webhooks are forwarded locally with the Stripe CLI.
 - CI builds and tests only changed paths, pushes images to GHCR and runs `helm upgrade` for staging.
 

@@ -96,8 +96,8 @@
           ],
           "client": {
             "account": [
-              "view-profile",
-              "manage-account"
+              "manage-account",
+              "view-profile"
             ]
           }
         },
@@ -197,27 +197,27 @@
           "composites": {
             "client": {
               "realm-management": [
-                "view-events",
-                "manage-organizations",
-                "query-organizations",
-                "manage-authorization",
-                "view-realm",
-                "manage-users",
+                "create-client",
                 "impersonation",
-                "manage-events",
-                "query-realms",
-                "view-clients",
-                "view-identity-providers",
-                "manage-realm",
-                "view-users",
-                "query-groups",
-                "query-clients",
+                "manage-authorization",
                 "manage-clients",
-                "view-organizations",
-                "query-users",
+                "manage-events",
                 "manage-identity-providers",
+                "manage-organizations",
+                "manage-realm",
+                "manage-users",
+                "query-clients",
+                "query-groups",
+                "query-organizations",
+                "query-realms",
+                "query-users",
                 "view-authorization",
-                "create-client"
+                "view-clients",
+                "view-events",
+                "view-identity-providers",
+                "view-organizations",
+                "view-realm",
+                "view-users"
               ]
             }
           },
@@ -267,8 +267,8 @@
           "composites": {
             "client": {
               "realm-management": [
-                "query-users",
-                "query-groups"
+                "query-groups",
+                "query-users"
               ]
             }
           },

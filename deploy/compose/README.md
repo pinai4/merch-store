@@ -23,26 +23,47 @@ task compose:up
 
 | Task | What it does |
 |---|---|
-| `task compose:up` | Starts the stack and returns when every container is healthy (`docker compose up -d --wait`). Keycloak always starts from a new container, so the realm is the one in the repository ([Keycloak](#keycloak)); Envoy too, so it fetches the new signing keys ([JWT validation](#jwt-validation)). Fails with a message if `deploy/compose/.env` is missing. |
-| `task compose:down` | Stops and removes the containers. The Postgres volume, and so its data, is kept; Keycloak data is removed. |
-| `task compose:reset` | Removes the containers and the volumes, then runs `compose:up`: the databases are created again from scratch. |
-| `task compose:keycloak:export` | Exports the `merch` realm and its users from the running Keycloak into `deploy/keycloak/` ([Changing the realm](#changing-the-realm)). |
+| `task compose:up` | Starts the stack and returns when every container is healthy (`docker compose up -d --wait`). On an empty stack it creates the databases and Keycloak imports the realm; afterwards it starts the existing data and warns when the files the databases were created from have changed ([Data and `compose:reset`](#data-and-composereset)). Fails with a message if `deploy/compose/.env` is missing. |
+| `task compose:down` | Stops and removes the containers. The Postgres volume, and so all data, Keycloak's included, is kept. |
+| `task compose:reset` | Removes the containers and the volumes, then runs `compose:up`: the databases are created again from scratch and Keycloak imports the realm from the repository. All local data is lost. |
+| `task compose:keycloak:export` | Exports the `merch` realm and its users from Keycloak into `deploy/keycloak/`; stops Keycloak during the export ([Changing the realm](#changing-the-realm)). |
 | `task compose:token` | Prints an access token of the dev user `customer`; `task compose:token -- admin` for `admin` ([Tokens from the command line](#tokens-from-the-command-line)). |
 | `task compose:envoy:validate` | Checks the Envoy configuration with `envoy --mode validate`, using the image and the mounts of the compose service. CI runs it too. |
 
 For anything else, run `docker compose` from `deploy/compose/`, for example `docker compose logs -f postgres`.
 
+## Data and `compose:reset`
+
+All data of the stack is in the Postgres volume: the service databases and the `keycloak` database. `compose:down` and `compose:up` keep it, so users created in the realm, their tokens and the signing keys survive a restart.
+
+Two directories are applied only to an empty stack:
+
+- [`postgres/init/`](postgres/init/): Postgres runs the init scripts only on an empty volume;
+- [`deploy/keycloak/`](../keycloak/): Keycloak imports the realm only into an empty database (`--import-realm` skips a realm that already exists).
+
+**A change to the realm or to the init scripts → `task compose:reset`; local data is lost. Export your own realm changes first** with `task compose:keycloak:export`, or they are lost too. This includes changes that arrive with `git pull` or a branch switch.
+
+`compose:up` warns when either directory has changed since the databases were created, and tells you to run `compose:reset`; it does not reset by itself. It compares hashes that it writes to `deploy/compose/.stack-hash` (gitignored) when it creates the Postgres volume ([`stack-hash.sh`](stack-hash.sh)). `compose:keycloak:export` updates the realm hash, because after it the files match the database.
+
+**A stack created before Keycloak moved to Postgres** has a Postgres volume without the `keycloak` database, and the init script does not run on it again, so Keycloak cannot start and `compose:up` fails waiting for it. Move to the new layout once:
+
+1. Add `KEYCLOAK_DB_PASSWORD` from `.env.example` to your `.env`; without it compose stops with `set KEYCLOAK_DB_PASSWORD in deploy/compose/.env`.
+2. Run `task compose:reset`. Local data is lost; the old Keycloak kept none.
+
+Until then `compose:up` also warns that it has no hash in `.stack-hash`.
+
 ## Postgres
 
-One instance with one database and one user per service ([§6 Data ownership](../../docs/architecture/README.md#6-data-ownership), ADR [0005](../../docs/architecture/adr/0005-database-per-service.md)). The init script [`postgres/init/10-service-databases.sh`](postgres/init/10-service-databases.sh) creates them on the first start with an empty volume:
+One instance with one database and one user per service ([§6 Data ownership](../../docs/architecture/README.md#6-data-ownership), ADR [0005](../../docs/architecture/adr/0005-database-per-service.md)), and one for Keycloak (ADR [0013](../../docs/architecture/adr/0013-keycloak-persists-to-a-database.md)). The init script [`postgres/init/10-service-databases.sh`](postgres/init/10-service-databases.sh) creates them on the first start with an empty volume:
 
-- the user and the database are named after the service, and the user owns its database;
-- the password comes from `<SERVICE>_DB_PASSWORD` in `.env`;
-- a service user can connect only to its own database; `postgres` and `template1` accept only the superuser `postgres` (password `POSTGRES_PASSWORD`).
+- the user and the database have the same name, and the user owns its database;
+- the password comes from `<NAME>_DB_PASSWORD` in `.env`;
+- a user can connect only to its own database; `postgres` and `template1` accept only the superuser `postgres` (password `POSTGRES_PASSWORD`).
 
-| Service | Database | User | Password variable |
+| Used by | Database | User | Password variable |
 |---|---|---|---|
 | `catalog` | `catalog` | `catalog` | `CATALOG_DB_PASSWORD` |
+| Keycloak | `keycloak` | `keycloak` | `KEYCLOAK_DB_PASSWORD` |
 
 Connection string of a service running on the host, with the values of `.env.example`:
 
@@ -50,7 +71,7 @@ Connection string of a service running on the host, with the values of `.env.exa
 postgres://catalog:catalog@localhost:5432/catalog
 ```
 
-The init script runs only once per volume. After a change to it, or to a password in `.env`, run `task compose:reset`; this deletes all local data.
+The init script runs only once per volume. After a change to it, or to a password in `.env`, run `task compose:reset`; this deletes all local data ([Data and `compose:reset`](#data-and-composereset)).
 
 To open `psql` without installing it on the host, run it in the Postgres container, from `deploy/compose/` with the stack running; `localhost:5432` is the server inside the container, whatever `POSTGRES_PORT` is:
 
@@ -60,7 +81,7 @@ docker compose exec postgres psql "postgres://catalog:catalog@localhost:5432/cat
 
 ## Keycloak
 
-The identity provider, with one realm `merch` ([§5.4](../../docs/architecture/README.md#54-authentication-and-authorization), ADR [0008](../../docs/architecture/adr/0008-authentication-model.md)). It is reached only through Envoy, on `http://auth.merch.localhost:8080`; its own port is not published on the host.
+The identity provider, with one realm `merch` ([§5.4](../../docs/architecture/README.md#54-authentication-and-authorization), ADR [0008](../../docs/architecture/adr/0008-authentication-model.md), [0013](../../docs/architecture/adr/0013-keycloak-persists-to-a-database.md)). It keeps its data in the `keycloak` database of Postgres ([Postgres](#postgres)) and starts after Postgres is healthy. It is reached only through Envoy, on `http://auth.merch.localhost:8080`; its own port is not published on the host.
 
 | What | URL |
 |---|---|
@@ -75,7 +96,7 @@ The issuer is the same for the browser, Envoy and the services (ADR [0011](../..
 
 ### The realm
 
-The realm lives in [`deploy/keycloak/`](../keycloak/) as a Keycloak export: the realm in `merch-realm.json`, the users in `merch-users-0.json`. Keycloak imports both when it starts with an empty database, and `compose:up` always gives it one, so a change made only in the console is lost at the next `compose:up`.
+The realm lives in [`deploy/keycloak/`](../keycloak/) as a Keycloak export: the realm in `merch-realm.json`, the users in `merch-users-0.json`. It is the initial state: Keycloak imports both when it starts with an empty database, that is on the first `compose:up` and after `compose:reset`. Later changes made in the console stay in the database until the next `compose:reset`; export them to keep them ([Changing the realm](#changing-the-realm)).
 
 | Part | Contents |
 |---|---|
@@ -106,10 +127,12 @@ A token lives 5 minutes.
 ### Changing the realm
 
 1. Make the change in the admin console, in the `merch` realm.
-2. Run `task compose:keycloak:export`. It stops Keycloak for about half a minute, exports the realm and the users into `deploy/keycloak/` and starts Keycloak again with the same data.
-3. Review the diff and commit it. An export without changes gives no diff.
+2. Run `task compose:keycloak:export`. It stops Keycloak for about half a minute, exports the realm and the users into `deploy/keycloak/` and starts Keycloak again with the same data. Keycloak requires the server to be stopped for an export ([Keycloak documentation](https://www.keycloak.org/server/importExport)).
+3. Review the diff and commit it. An export without changes gives no diff: the task sorts the lists that Keycloak writes in a different order each time.
 
-The export leaves out the realm keys: Keycloak generates new signing keys on every `compose:up`, so tokens issued before it no longer verify, and no private key is kept in the repository.
+To take a realm change from the repository, for example after `git pull`, run `task compose:reset` ([Data and `compose:reset`](#data-and-composereset)).
+
+The export leaves out the realm keys, so no private key is kept in the repository. Keycloak generates new signing keys when it imports the realm, that is on the first `compose:up` and after `compose:reset`; tokens issued before that no longer verify.
 
 Do not edit the JSON by hand unless the change cannot be made in the console. Keycloak writes the file in its own form, and the next export would rewrite a hand-made layout.
 
@@ -132,6 +155,8 @@ The port is fixed: it is part of the public URLs, the Keycloak issuer and the re
 
 When an upstream is not running, Envoy answers 503, for example `GET http://api.merch.localhost:8080/v1/products` without `catalog`.
 
+Envoy reads `envoy.yaml` and the descriptor set when it starts, and `compose:up` keeps a running Envoy. After a change to either, for example new public routes or a regenerated `merch.binpb`, run `docker compose restart envoy` from `deploy/compose/`. A change to the `envoy` service in `compose.yaml`, such as `extra_hosts`, is applied by `compose:up`, which recreates the container.
+
 ### JWT validation
 
 The API host is default deny ([§5.4](../../docs/architecture/README.md#54-authentication-and-authorization)): Envoy checks the access token of every request with the `jwt_authn` filter, except on the public routes, and passes the `Authorization` header on to the service, which verifies the token again. The marketplace and Keycloak hosts are not checked.
@@ -145,7 +170,7 @@ The API host is default deny ([§5.4](../../docs/architecture/README.md#54-authe
   | No token, a bad signature, an expired token, a wrong issuer | 401 | `{"code":16,"message":"Jwt is missing"}` (the message names the reason) |
   | A token without the `merch-api` audience | 403 | `{"code":7,"message":"Audiences in Jwt are not allowed"}` |
 
-- **Signing keys:** Envoy fetches them from Keycloak inside the network and keeps them 5 minutes; it does not fetch them again for a token with an unknown key. Keycloak gets new keys on every `compose:up`, so `compose:up` recreates Envoy as well. A restart keeps the keys; if you recreate the Keycloak container another way, run `docker compose restart envoy`, or the new tokens get 401 `Jwks doesn't have key to match kid or alg from Jwt` for up to 5 minutes.
+- **Signing keys:** Envoy fetches them from Keycloak inside the network and keeps them 5 minutes; it does not fetch them again for a token with an unknown key. The keys are stored in the `keycloak` database, so they do not change on `compose:up` or `compose:down`, nor when the Keycloak container is recreated, and Envoy can keep running. They change only when the realm is imported again, on `compose:reset`, which recreates Envoy as well. If you get 401 `Jwks doesn't have key to match kid or alg from Jwt` after recreating the database another way, run `docker compose restart envoy`.
 
 ```sh
 curl -i http://api.merch.localhost:8080/v1/orders                  # 401
@@ -169,7 +194,7 @@ To route to a new service or web app that runs from the host:
 1. Add its cluster and route to `deploy/envoy/envoy.yaml`, with the service name and its port from [Ports](#ports).
 2. Add `"<name>:host-gateway"` to `extra_hosts` in `compose.yaml`.
 3. Run the service on the host on that port, listening on all interfaces (`0.0.0.0`): Envoy connects from the Docker network, not from `localhost`. Go services do so by default (`GRPC_HOST`).
-4. Run `task compose:envoy:validate`, then `task compose:up`.
+4. Run `task compose:envoy:validate`, then `task compose:up` (it recreates Envoy for the new `extra_hosts` line and so loads the new `envoy.yaml`).
 
 A component that runs inside compose, such as Keycloak, needs no `extra_hosts` line: its compose service name already resolves.
 

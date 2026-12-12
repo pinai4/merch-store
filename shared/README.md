@@ -52,8 +52,12 @@ When a service gets HTTP annotations, add it to the `services` list of the
 Envoy configuration in `deploy/envoy/`. A new HTTP rule needs a token in
 Envoy; a method that guests may call must also be added to the public routes
 of the API host in that file
-([§5.4](../docs/architecture/README.md#54-authentication-and-authorization)). The filter is configured along these
-lines; the mount path is set by the Envoy configuration:
+([§5.4](../docs/architecture/README.md#54-authentication-and-authorization)). Envoy reads its configuration and
+the descriptor set only when it starts, and `task compose:up` keeps a running
+Envoy: after changing either, run `docker compose restart envoy` from
+`deploy/compose/` ([Envoy gateway](../deploy/compose/README.md#envoy-gateway)).
+The filter is configured along these lines; the mount path is set by the
+Envoy configuration:
 
 ```yaml
 - name: envoy.filters.http.grpc_json_transcoder
