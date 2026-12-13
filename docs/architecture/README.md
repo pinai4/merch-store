@@ -409,13 +409,13 @@ Monorepo with independent Go modules tied together by `go.work`.
 
 - A service imports only `shared` and `platform`, never another service.
 - `platform` contains no business logic and does not import `shared`.
-- `depguard` in CI (`.golangci.yml`) enforces that `platform` does not import `shared`. Isolation between services comes from Go's `internal/` visibility: a service keeps all its packages under `internal/` ([service template](service-template.md)), so no other service can import them; a service package outside `internal/` and `cmd/` is caught in review. Ownership is declared in `CODEOWNERS`.
+- `depguard` in CI (`.golangci.yml`) enforces that `platform` does not import `shared`, and the direction of the layers inside a service ([§8.2](#82-service-layout)): `domain` imports no other package of the service, `usecase` imports no `adapters` or `app`, `adapters` import no `app`. The layer rules select files of every service by path but list the denied packages per service, because depguard matches packages by prefix; a new service adds its entries. Isolation between services comes from Go's `internal/` visibility: a service keeps all its packages under `internal/` ([service template](service-template.md)), so no other service can import them; a service package outside `internal/` and `cmd/` is caught in review. Ownership is declared in `CODEOWNERS`.
 
 ### 8.2 Service layout
 
 Every Go service follows the same hexagonal template: `domain` (the model and its rules), `usecase` (use cases and the ports they declare), `adapters/in` and `adapters/out` (inbound and outbound adapters, grouped by technology, or by external system for outbound clients) and `app` (wiring and lifecycle), with dependencies pointing inward: `adapters → usecase → domain`. Use cases separate commands from queries, and queries read through read models instead of aggregates.
 
-The layout and the rules are in [service-template.md](service-template.md); the reasons in [ADR 0014](adr/0014-go-service-template.md).
+The layout and the rules are in [service-template.md](service-template.md); the reasons in [ADR 0014](adr/0014-go-service-template.md) and, for the wiring, [ADR 0015](adr/0015-service-wiring.md).
 
 ### 8.3 Contracts
 

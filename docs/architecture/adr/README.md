@@ -18,3 +18,4 @@ Each record is short: context, decision, consequences. New decisions get the nex
 | [0012](0012-envoy-upstreams-by-service-name.md) | Envoy addresses upstreams by service name; one configuration for compose and the cluster (amends 0011) |
 | [0013](0013-keycloak-persists-to-a-database.md) | Keycloak persists to a database; the realm export is the initial state (amends 0008) |
 | [0014](0014-go-service-template.md) | Go service template: layers, use cases, CQRS at the application level, ports, wiring |
+| [0015](0015-service-wiring.md) | Service wiring: shared resources in `New`, a function per component, components run concurrently (amends 0014) |

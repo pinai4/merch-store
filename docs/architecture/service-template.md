@@ -1,6 +1,6 @@
 # Go service template
 
-How a Go service is laid out and where code goes. Only what the code does not show and no linter checks is written here; the reasons are in [ADR 0014](adr/0014-go-service-template.md).
+How a Go service is laid out and where code goes. Only what the code does not show and no linter checks is written here; the reasons are in [ADR 0014](adr/0014-go-service-template.md) and, for the wiring, [ADR 0015](adr/0015-service-wiring.md).
 
 ## Layout
 
@@ -77,5 +77,8 @@ When `usecase` becomes hard to navigate, split it into `usecase/query` and `usec
 ## Wiring
 
 - `app` builds the service from plain constructors. No DI container or framework, no `panic`.
-- One function per resource (database pool, Kafka client) and per runnable component (gRPC server, consumer, worker). It returns an error and registers the shutdown step in `platform/closer` right after creating the resource.
-- One process runs all components of the service.
+- `New` builds the shared resources first (logger, tracing, database pool), then the components. A dependency only one component uses is built inside that component's function.
+- Each runnable component (gRPC server, consumer, worker) is built by its own function, so it can later run in a process of its own. A shared resource gets its own function only when building it takes several steps (database pool: connect, ping); otherwise it is built inline in `New`.
+- Builders are plain functions that take their dependencies as arguments, not methods of `App`, so the compiler checks the order of the wiring.
+- A resource or component registers its shutdown step in `platform/closer` right after it is created.
+- One process runs all components of the service: `Run` runs them concurrently, and when one fails, the others are stopped.

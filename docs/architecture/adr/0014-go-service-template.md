@@ -1,6 +1,6 @@
 # 0014. Go service template
 
-Status: accepted
+Status: accepted. Amended by [0015](0015-service-wiring.md).
 
 ## Context
 

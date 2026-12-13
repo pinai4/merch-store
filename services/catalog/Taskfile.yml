@@ -1,0 +1,40 @@
+# Tasks of the catalog service. Included from the root Taskfile as `catalog:`,
+# with services/catalog/ as the working directory: `task catalog:run`. Tests
+# and lint run the root tasks for this module only.
+version: "3"
+
+vars:
+  MODULE: "{{.ROOT_DIR}}/services/catalog"
+
+tasks:
+  # The service reads only its environment (docs/architecture/README.md §9);
+  # the variables of .env are added here. The binary is built and run instead
+  # of `go run`, which exits with 1 after Ctrl-C even when the service stops
+  # cleanly.
+  run:
+    desc: Run the catalog service on the host with the variables of services/catalog/.env (start the stack with compose:up first)
+    dotenv: [.env]
+    preconditions:
+      - sh: test -f .env
+        msg: "services/catalog/.env is missing. Create it from the example: cp services/catalog/.env.example services/catalog/.env"
+    cmds:
+      - go build -o "{{.ROOT_DIR}}/bin/catalog" ./cmd/catalog
+      - '"{{.ROOT_DIR}}/bin/catalog"'
+
+  test:
+    desc: Run the unit tests of the catalog service
+    cmds:
+      - task: :test
+        vars: { MODULES: "{{.MODULE}}" }
+
+  test:integration:
+    desc: Run the integration tests of the catalog service (needs Docker)
+    cmds:
+      - task: :test:integration
+        vars: { MODULES: "{{.MODULE}}" }
+
+  lint:
+    desc: Run golangci-lint in the catalog service
+    cmds:
+      - task: :lint
+        vars: { MODULES: "{{.MODULE}}" }

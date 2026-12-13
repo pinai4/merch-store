@@ -45,6 +45,13 @@ cp deploy/compose/.env.example deploy/compose/.env   # once
 task compose:up        # start and wait until healthy; compose:down stops and keeps the data, compose:reset recreates the databases
 ```
 
+A Go service runs from the host with the variables of its `.env`, created from the committed example:
+
+```sh
+cp services/catalog/.env.example services/catalog/.env   # once
+task catalog:run       # gRPC on :50051; Ctrl-C stops it gracefully
+```
+
 ### Editor setup
 
 Integration tests carry the build tag `integration` ([§12](docs/architecture/README.md#12-development-process)). Without the tag the editor's Go tooling ignores these files: no completion, no diagnostics. Enable it once in your editor; the settings are not committed.

@@ -5,4 +5,9 @@
 //
 // platform contains no business logic and must not import the shared module.
 // Services may import platform; platform never imports a service.
+//
+// Every package of platform is documented in its own doc.go: what it does,
+// the configuration it reads and how a service wires it in, with an example
+// where the wiring is not obvious. The other files of the package hold only
+// the doc comments of their identifiers.
 package platform
