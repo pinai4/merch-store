@@ -1,0 +1,81 @@
+# Go service template
+
+How a Go service is laid out and where code goes. Only what the code does not show and no linter checks is written here; the reasons are in [ADR 0014](adr/0014-go-service-template.md).
+
+## Layout
+
+```
+services/<name>/
+├── cmd/<name>/main.go      # loads config, calls app
+├── internal/
+│   ├── domain/             # aggregates, entities, rules, write repository ports; no external dependencies
+│   ├── usecase/            # use case handlers, read ports and read models
+│   ├── adapters/
+│   │   ├── in/             # inbound (driving) adapters
+│   │   │   ├── grpc/v1/    # gRPC server of merch.<name>.v1, error mapping
+│   │   │   └── kafka/      # consumers
+│   │   └── out/            # outbound (driven) adapters
+│   │       ├── postgres/   # read port and repository implementations
+│   │       ├── redis/
+│   │       ├── kafka/      # producers
+│   │       └── <system>/   # client of another service or a third party (inventory, stripe)
+│   └── app/                # composition root: wiring, lifecycle, graceful shutdown
+├── migrations/
+├── tests/                  # integration tests (//go:build integration), folders mirror the tested package's path
+│   ├── in/kafka/
+│   ├── out/postgres/
+│   └── out/kafka/
+├── Taskfile.yml
+└── go.mod
+```
+
+A folder is created when the service needs it.
+
+## Layers
+
+- Dependencies point inward: `adapters → usecase → domain`; `app` may import everything.
+- `domain` imports no other package of the service and no infrastructure library.
+- Of the service's packages, `usecase` imports only `domain`; it imports no adapter and no infrastructure library. Adapters convert between their transport types (proto, SQL rows, messages) and `usecase`/`domain` types; transport types do not cross into `usecase`.
+
+## Use cases
+
+- One use case is one `XxxQuery` or `XxxCommand` struct and one `XxxHandler` with `Handle(ctx, …)`, in one file.
+- A query handler returns `(R, error)`. A command handler returns only `error`.
+- A command handler does not generate IDs: a command that creates an entity takes its ID. Whether the API client sends it or the inbound adapter generates it is decided per API.
+- Adapters call handlers directly. No mediator, bus or generic handler interface.
+
+## Reads and writes
+
+- A command loads aggregates through the write repository, lets the aggregate decide and saves it. It does not call query handlers and does not use read models.
+- A query reads through a read port that returns read models (`XxxView`) declared in `usecase`. It does not load aggregates.
+- In an adapter, the read port and the write repository are separate types in separate files (`product_reader.go`, `product_repository.go`) and do not share mapping code.
+
+## Ports
+
+- An interface is declared by its consumer, never in the adapter that implements it.
+- A port used by several use cases is declared once, in the innermost package they share: the write repository of an aggregate in `domain`, a read port in `usecase`.
+- A narrow interface next to one use case is only for a dependency no other use case needs.
+- To change what a shared port returns for one use case, add a method; do not change an existing one.
+
+## Growth
+
+When `usecase` becomes hard to navigate, split it into `usecase/query` and `usecase/command`. Ports move with their consumers. Do not split into a package per use case.
+
+## Adapters
+
+- An adapter goes under `adapters/in/` if it calls use cases, and under `adapters/out/` if use cases call it through a port. Inside, adapters are grouped by technology, or by external system for clients.
+- The inbound gRPC adapter has a folder per proto package version (`in/grpc/v1`); a new version gets a new folder next to it and calls the same use cases. Outbound adapters, consumers and use cases have no version folders.
+- The package in `in/grpc/v<N>` is named after its folder (`v1`); `app` imports it as `grpcv<N>`.
+- Packages with the same name in `in/` and `out/` (`kafka`) are imported with aliases in `app`.
+- Integration tests of an adapter sit in `tests/` under the adapter's path below `adapters/` (`tests/out/postgres`).
+
+## Errors
+
+- `usecase` declares sentinel errors (`ErrNotFound`, `ErrInvalidArgument`, …); `domain` declares domain errors. Wrap them with `%w`.
+- Each inbound gRPC version folder maps them to gRPC status codes in one function. Any other error becomes `Internal`, and its text is not sent to the client.
+
+## Wiring
+
+- `app` builds the service from plain constructors. No DI container or framework, no `panic`.
+- One function per resource (database pool, Kafka client) and per runnable component (gRPC server, consumer, worker). It returns an error and registers the shutdown step in `platform/closer` right after creating the resource.
+- One process runs all components of the service.
