@@ -29,6 +29,15 @@ linters:
     - unused
     - usetesting   # t.Context(), t.TempDir(), t.Setenv() instead of their manual forms
 
+  exclusions:
+    rules:
+      # A package comment is required in the platform libraries, which keep
+      # it in doc.go (platform/doc.go), and optional in a service. Paths are
+      # relative to the repository root (relative-path-mode: cfg).
+      - path: ^services/
+        linters: [revive]
+        text: "package-comments:"
+
   settings:
     # Dependency rules of docs/architecture/README.md §8.1. depguard checks
     # that platform does not import shared, and the direction of the layers
