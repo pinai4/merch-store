@@ -409,34 +409,13 @@ Monorepo with independent Go modules tied together by `go.work`.
 
 - A service imports only `shared` and `platform`, never another service.
 - `platform` contains no business logic and does not import `shared`.
-- `depguard` in CI (`.golangci.yml`) enforces that `platform` does not import `shared`. Isolation between services comes from Go's `internal/` visibility: a service keeps all its packages under `internal/` (§8.2), so no other service can import them; a service package outside `internal/` and `cmd/` is caught in review. Ownership is declared in `CODEOWNERS`.
+- `depguard` in CI (`.golangci.yml`) enforces that `platform` does not import `shared`. Isolation between services comes from Go's `internal/` visibility: a service keeps all its packages under `internal/` ([service template](service-template.md)), so no other service can import them; a service package outside `internal/` and `cmd/` is caught in review. Ownership is declared in `CODEOWNERS`.
 
 ### 8.2 Service layout
 
-Every service follows the same layered (hexagonal) template:
+Every Go service follows the same hexagonal template: `domain` (the model and its rules), `usecase` (use cases and the ports they declare), `adapters/in` and `adapters/out` (inbound and outbound adapters, grouped by technology, or by external system for outbound clients) and `app` (wiring and lifecycle), with dependencies pointing inward: `adapters → usecase → domain`. Use cases separate commands from queries, and queries read through read models instead of aggregates.
 
-```
-services/<name>/
-├── cmd/<name>/main.go
-├── internal/
-│   ├── domain/             # entities and rules, no external dependencies
-│   ├── usecase/            # application logic, depends on interfaces it declares
-│   ├── adapters/
-│   │   ├── grpc/           # inbound handlers
-│   │   ├── kafka/          # consumers, producers
-│   │   ├── postgres/       # repositories
-│   │   ├── redis/
-│   │   └── clients/        # outbound gRPC / third-party clients
-│   └── app/                # wiring, lifecycle, graceful shutdown
-├── migrations/
-├── tests/                  # integration tests (//go:build integration), one folder per tested package
-│   ├── postgres/
-│   └── kafka/
-├── Taskfile.yml
-└── go.mod
-```
-
-Dependencies point inward: `adapters → usecase → domain`. Interfaces are declared by the consumer.
+The layout and the rules are in [service-template.md](service-template.md); the reasons in [ADR 0014](adr/0014-go-service-template.md).
 
 ### 8.3 Contracts
 
@@ -491,7 +470,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
   - end-to-end — a few browser scenarios (Playwright, `tests/e2e/`) against the whole system in Kind. Unit and integration tests live inside each service; end-to-end tests belong to no service and talk to the system only through the browser and the public API. The Stripe hosted page is not automated: the scenario stops at the redirect and the payment is simulated with a test webhook.
 - Unit and integration tests are separated by location and build tag:
   - unit tests sit next to the code they test and run with `task test` (`go test ./...`); CI runs them with the race detector (`task test:race`, `go test -race ./...`), and `task test:race:docker` does the same locally in the `golang` image, because `-race` needs cgo and a C compiler that developer machines need not have;
-  - integration tests sit in `<module>/tests/`, in folders named after the tested package (`tests/postgres/`, `tests/kafka/`), carry `//go:build integration` and run with `task test:integration` (`go test -count=1 -tags=integration ./tests/...`); they need Docker. `-count=1` bypasses the test cache, which does not track the Docker images and containers the tests use. They test a package from the outside; a service's `tests/` can import its `internal/` packages. `shared` and `tools` have no integration tests.
+  - integration tests sit in `<module>/tests/`, in folders named after the tested package; in a service the folder mirrors the adapter's path below `adapters/` (`tests/out/postgres/`, `tests/in/kafka/`), carry `//go:build integration` and run with `task test:integration` (`go test -count=1 -tags=integration ./tests/...`); they need Docker. `-count=1` bypasses the test cache, which does not track the Docker images and containers the tests use. They test a package from the outside; a service's `tests/` can import its `internal/` packages. `shared` and `tools` have no integration tests.
 - `golangci-lint` builds with the `integration` tag, so integration tests are linted; editors need the setting described in the root `README.md`.
 - GitHub Actions workflows are linted with actionlint (`task lint:actions`).
 - CI is two GitHub Actions workflows, both started by pull requests:

@@ -35,7 +35,7 @@ linters:
     # a depguard rule: depguard matches packages by prefix only and cannot tell
     # a service's own packages from another service's. It comes from Go's
     # internal/ visibility instead, since a service keeps its packages under
-    # services/<name>/internal/ (§8.2).
+    # services/<name>/internal/ (docs/architecture/service-template.md).
     #
     # The file glob is anchored to the repository root with ${base-path}, so a
     # nested directory such as services/<name>/internal/adapters/platform/

@@ -21,7 +21,7 @@ You may read files, search the code, and run `git diff`, `git log`, `git show`, 
 
 - **Acceptance criteria.** Each criterion of the issue is met. Each one that can be tested is covered by a test of the contract: the behaviour seen by a caller, not the details of the implementation.
 - **Scope.** No changes outside the approved plan and the user's instructions. Work that the issue lists as out of scope is not done. A change the user asked for is in scope. If a user instruction conflicts with the issue, report the conflict as `should`, so that it is visible.
-- **Architecture.** The rules of §8 of `docs/architecture/README.md` that `depguard` does not check: service isolation through `internal/`, the service layout of §8.2, no business logic in `platform`. An architectural change updates `docs/architecture/README.md`; a significant decision adds an ADR, and accepted ADRs are not edited (`CLAUDE.md`).
+- **Architecture.** The rules of §8 of `docs/architecture/README.md` that `depguard` does not check: service isolation through `internal/`, the service layout and rules of `docs/architecture/service-template.md`, no business logic in `platform`. An architectural change updates `docs/architecture/README.md`; a significant decision adds an ADR, and accepted ADRs are not edited (`CLAUDE.md`).
 - **Correctness.** Edge cases and empty input; error handling, including errors that are ignored or lost; `context.Context` passed down and respected; resource and goroutine leaks; shutdown order.
 - **Security.** Secrets in logs, errors or committed files; validation of input at the boundary; authorization checks where the change exposes data or actions.
 - **Simplicity.** Abstractions without a second user, generics without a reason, dead code.
