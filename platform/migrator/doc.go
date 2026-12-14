@@ -1,19 +1,17 @@
 // Package migrator applies the SQL migrations that a service embeds in its
 // binary (ADR 0005: migrations live in the owning service).
 //
-// The service keeps its migrations in migrations/, embeds them and passes
-// them to [Up] with the files at the root of the file system:
+// The service keeps its migrations in migrations/, in a package that embeds
+// them with the files at the root of the file system:
 //
-//	//go:embed migrations/*.sql
-//	var migrationFiles embed.FS
+//	package migrations
 //
-//	func migrate(ctx context.Context, pool *pgxpool.Pool) error {
-//		files, err := fs.Sub(migrationFiles, "migrations")
-//		if err != nil {
-//			return fmt.Errorf("migrations: %w", err)
-//		}
-//		return migrator.Up(ctx, pool, files)
-//	}
+//	//go:embed *.sql
+//	var FS embed.FS
+//
+// and passes them to [Up]:
+//
+//	err := migrator.Up(ctx, pool, migrations.FS)
 //
 // The service calls it at startup, before it serves requests, or from a
 // command.
