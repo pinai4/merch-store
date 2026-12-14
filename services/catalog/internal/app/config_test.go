@@ -62,6 +62,16 @@ func TestConfigLoad_MissingVariables(t *testing.T) {
 	assert.Contains(t, msg, "AUTH_AUDIENCE: required variable is not set")
 }
 
+// An empty connection string is valid for pgx, which then connects to the
+// defaults of the machine; the service must not start with it.
+func TestConfigLoad_EmptyDatabaseURL(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+
+	_, err := config.Load[app.Config]()
+
+	require.ErrorContains(t, err, "DATABASE_URL: must not be empty")
+}
+
 // unsetenv removes key from the environment for the duration of the test.
 func unsetenv(t *testing.T, key string) {
 	t.Helper()

@@ -24,10 +24,10 @@ var demo string
 type Config struct {
 	// DatabaseURL is the connection string of the catalog database. It holds
 	// the password, so it must not be logged.
-	DatabaseURL string `env:"DATABASE_URL,required"`
+	DatabaseURL string `env:"DATABASE_URL,required,notEmpty"`
 }
 
-// Run applies the migrations and loads the demo data in one transaction.
+// Run applies the migrations, then loads the demo data in one transaction.
 // Running it again leaves the existing rows as they are.
 func Run(ctx context.Context, cfg Config) error {
 	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
