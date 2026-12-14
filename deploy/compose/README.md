@@ -68,7 +68,7 @@ The init script runs only once per volume. After a change to it, or to a passwor
 
 ### Demo data
 
-After the first `compose:up` and after every `compose:reset` the service databases are empty. `task catalog:seed` creates the tables of the catalog and loads the demo products of [`demo.sql`](../../services/catalog/internal/seed/demo.sql). It connects with `DATABASE_URL` of `services/catalog/.env`, and the service does not have to run.
+After the first `compose:up` and after every `compose:reset` the service databases are empty. `task catalog:seed` creates the tables of the catalog and loads the demo products of [`demo.sql`](../../services/catalog/internal/app/seed/demo.sql). It connects with `DATABASE_URL` of `services/catalog/.env`, and the service does not have to run.
 
 It can be run again: it adds missing rows and does not update existing ones.
 
