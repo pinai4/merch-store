@@ -6,7 +6,9 @@ How a Go service is laid out and where code goes. Only what the code does not sh
 
 ```
 services/<name>/
-├── cmd/<name>/main.go      # loads config, calls app
+├── cmd/
+│   ├── <name>/main.go      # loads config, calls app
+│   └── seed/main.go        # loads config, calls app/seed (`task <name>:seed`)
 ├── internal/
 │   ├── domain/             # aggregates, entities, rules, write repository ports; no external dependencies
 │   ├── usecase/            # use case handlers, read ports and read models
@@ -20,8 +22,12 @@ services/<name>/
 │   │       ├── kafka/      # producers
 │   │       └── <system>/   # client of another service or a third party (inventory, stripe)
 │   └── app/                # composition root: wiring, lifecycle, graceful shutdown
-├── migrations/
+│       └── seed/           # demo data for local development and the code that loads it
+├── migrations/             # SQL migrations and migrations.go, which embeds them
 ├── tests/                  # integration tests (//go:build integration), folders mirror the tested package's path
+│   ├── app/                # the whole service: start, serve, stop
+│   │   └── seed/
+│   ├── migrations/
 │   ├── in/kafka/
 │   ├── out/postgres/
 │   └── out/kafka/
@@ -30,6 +36,12 @@ services/<name>/
 ```
 
 A folder is created when the service needs it.
+
+The top level of `internal/` holds only `domain`, `usecase`, `adapters` and `app`. New code goes into the one it belongs to, and technical code that several services need goes into `platform`; there is no `utils` or other folder next to the layers.
+
+`migrations` is the only package outside `internal/` and `cmd/`, and it holds nothing but the embedded files ([§8.1](README.md#81-dependency-rules)).
+
+Demo data is loaded by the separate binary `cmd/seed`, never by the service. Only `cmd/seed` imports `internal/app/seed`, so the service binary does not carry the data. It applies the migrations first, so the service does not have to run before it. The seed can be run again without changing the rows it created: fixed ids and `ON CONFLICT DO NOTHING`.
 
 ## Layers
 

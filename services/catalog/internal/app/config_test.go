@@ -49,16 +49,27 @@ func TestConfigValidate(t *testing.T) {
 }
 
 func TestConfigLoad_MissingVariables(t *testing.T) {
-	for _, key := range []string{"GRPC_PORT", "AUTH_ISSUER_URL", "AUTH_AUDIENCE"} {
+	for _, key := range []string{"DATABASE_URL", "GRPC_PORT", "AUTH_ISSUER_URL", "AUTH_AUDIENCE"} {
 		unsetenv(t, key)
 	}
 
 	_, err := config.Load[app.Config]()
 	require.Error(t, err)
 	msg := err.Error()
+	assert.Contains(t, msg, "DATABASE_URL: required variable is not set")
 	assert.Contains(t, msg, "GRPC_PORT: required variable is not set")
 	assert.Contains(t, msg, "AUTH_ISSUER_URL: required variable is not set")
 	assert.Contains(t, msg, "AUTH_AUDIENCE: required variable is not set")
+}
+
+// An empty connection string is valid for pgx, which then connects to the
+// defaults of the machine; the service must not start with it.
+func TestConfigLoad_EmptyDatabaseURL(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+
+	_, err := config.Load[app.Config]()
+
+	require.ErrorContains(t, err, "DATABASE_URL: must not be empty")
 }
 
 // unsetenv removes key from the environment for the duration of the test.

@@ -66,6 +66,14 @@ postgres://catalog:catalog@localhost:5432/catalog
 
 The init script runs only once per volume. After a change to it, or to a password in `.env`, run `task compose:reset`; this deletes all local data ([Data and `compose:reset`](#data-and-composereset)).
 
+### Demo data
+
+After the first `compose:up` and after every `compose:reset` the service databases are empty. `task catalog:seed` creates the tables of the catalog and loads the demo products of [`demo.sql`](../../services/catalog/internal/app/seed/demo.sql). It connects with `DATABASE_URL` of `services/catalog/.env`, and the service does not have to run.
+
+It can be run again: it adds missing rows and does not update existing ones.
+
+### Opening `psql`
+
 To open `psql` without installing it on the host, run it in the Postgres container, from `deploy/compose/` with the stack running; `localhost:5432` is the server inside the container, whatever `POSTGRES_PORT` is:
 
 ```sh

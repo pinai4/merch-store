@@ -21,6 +21,15 @@ tasks:
       - go build -o "{{.ROOT_DIR}}/bin/catalog" ./cmd/catalog
       - '"{{.ROOT_DIR}}/bin/catalog"'
 
+  seed:
+    desc: Apply the migrations and load the demo products into the database of services/catalog/.env; can be run again (start the stack with compose:up first)
+    dotenv: [.env]
+    preconditions:
+      - sh: test -f .env
+        msg: "services/catalog/.env is missing. Create it from the example: cp services/catalog/.env.example services/catalog/.env"
+    cmds:
+      - go run ./cmd/seed
+
   test:
     desc: Run the unit tests of the catalog service
     cmds:

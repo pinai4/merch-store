@@ -17,6 +17,10 @@ type Config struct {
 	GRPC grpcx.Config  `envPrefix:"GRPC_"`
 	Auth auth.Config   `envPrefix:"AUTH_"`
 
+	// DatabaseURL is the connection string of the catalog database. It holds
+	// the password, so it must not be logged.
+	DatabaseURL string `env:"DATABASE_URL,required,notEmpty"`
+
 	// ShutdownTimeout limits the whole shutdown: every step registered in
 	// the closer runs within it.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"15s"`

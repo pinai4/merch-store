@@ -267,7 +267,7 @@ Rules:
 ## 6. Data ownership
 
 - One PostgreSQL instance per environment, one database and one DB user per service. A service never reads another service's tables.
-- Migrations live inside the owning service.
+- Migrations live inside the owning service. The service embeds them and applies them through `platform/migrator` at startup, before it serves requests.
 - Data needed from another service is fetched over gRPC or copied from events (orders keeps a snapshot of price, title and shipping address).
 - Money is stored as integer cents (`int64`), single currency USD.
 
@@ -409,7 +409,7 @@ Monorepo with independent Go modules tied together by `go.work`.
 
 - A service imports only `shared` and `platform`, never another service.
 - `platform` contains no business logic and does not import `shared`.
-- `depguard` in CI (`.golangci.yml`) enforces that `platform` does not import `shared`, and the direction of the layers inside a service ([§8.2](#82-service-layout)): `domain` imports no other package of the service, `usecase` imports no `adapters` or `app`, `adapters` import no `app`. The layer rules select files of every service by path but list the denied packages per service, because depguard matches packages by prefix; a new service adds its entries. Isolation between services comes from Go's `internal/` visibility: a service keeps all its packages under `internal/` ([service template](service-template.md)), so no other service can import them; a service package outside `internal/` and `cmd/` is caught in review. Ownership is declared in `CODEOWNERS`.
+- `depguard` in CI (`.golangci.yml`) enforces that `platform` does not import `shared`, and the direction of the layers inside a service ([§8.2](#82-service-layout)): `domain` imports no other package of the service, `usecase` imports no `adapters` or `app`, `adapters` import no `app`, and only `app` imports `migrations`. The layer rules select files of every service by path but list the denied packages per service, because depguard matches packages by prefix; a new service adds its entries. Isolation between services comes from Go's `internal/` visibility: a service keeps its packages under `internal/` ([service template](service-template.md)), so no other service can import them. The one exception is the package `migrations`, which only embeds the SQL files next to it, because `go:embed` cannot read a parent directory; any other service package outside `internal/` and `cmd/` is caught in review. Ownership is declared in `CODEOWNERS`.
 
 ### 8.2 Service layout
 
@@ -465,12 +465,12 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 - Required checks: `golangci-lint` (including `depguard`), unit tests with the race detector, integration tests, `buf lint` and `buf breaking`, generated-code drift check, image build, and a Conventional Commits check of the PR title, which becomes the squash commit message.
 - Test levels:
   - unit — `domain` and `usecase`;
-  - integration — adapters against real dependencies with testcontainers; `platform/testcontainers` has a helper package per dependency (`pgtest`: an isolated Postgres database with the service's migrations applied);
+  - integration — adapters, migrations, the demo seed and the start and stop of the whole service against real dependencies with testcontainers; `platform/testcontainers` has a helper package per dependency (`pgtest`: an isolated Postgres database with the service's migrations applied);
   - `platform` — every package has tests of its public behaviour, focused on its contract (for example error aggregation in `config`, shutdown order and timeouts in `closer`, token and role checks in `auth`). Pure wiring is not tested branch by branch. A package that talks to an external system is tested against a real or in-process dependency (testcontainers, `httptest`, `bufconn`) rather than mocks. Its integration tests follow the unit/integration split below (`platform/tests/<package>/`, build tag `integration`). Assertions use `testify` (`require`, `assert`);
   - end-to-end — a few browser scenarios (Playwright, `tests/e2e/`) against the whole system in Kind. Unit and integration tests live inside each service; end-to-end tests belong to no service and talk to the system only through the browser and the public API. The Stripe hosted page is not automated: the scenario stops at the redirect and the payment is simulated with a test webhook.
 - Unit and integration tests are separated by location and build tag:
   - unit tests sit next to the code they test and run with `task test` (`go test ./...`); CI runs them with the race detector (`task test:race`, `go test -race ./...`), and `task test:race:docker` does the same locally in the `golang` image, because `-race` needs cgo and a C compiler that developer machines need not have;
-  - integration tests sit in `<module>/tests/`, in folders named after the tested package; in a service the folder mirrors the adapter's path below `adapters/` (`tests/out/postgres/`, `tests/in/kafka/`), carry `//go:build integration` and run with `task test:integration` (`go test -count=1 -tags=integration ./tests/...`); they need Docker. `-count=1` bypasses the test cache, which does not track the Docker images and containers the tests use. They test a package from the outside; a service's `tests/` can import its `internal/` packages. `shared` and `tools` have no integration tests.
+  - integration tests sit in `<module>/tests/`, in folders named after the tested package; in a service the folder of an adapter mirrors its path below `adapters/` (`tests/out/postgres/`, `tests/in/kafka/`), carry `//go:build integration` and run with `task test:integration` (`go test -count=1 -tags=integration ./tests/...`); they need Docker. `-count=1` bypasses the test cache, which does not track the Docker images and containers the tests use. They test a package from the outside; a service's `tests/` can import its `internal/` packages. `shared` and `tools` have no integration tests.
 - `golangci-lint` builds with the `integration` tag, so integration tests are linted; editors need the setting described in the root `README.md`.
 - GitHub Actions workflows are linted with actionlint (`task lint:actions`).
 - CI is two GitHub Actions workflows, both started by pull requests:

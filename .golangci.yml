@@ -45,7 +45,8 @@ linters:
     # a depguard rule: depguard matches packages by prefix only and cannot tell
     # a service's own packages from another service's. It comes from Go's
     # internal/ visibility instead, since a service keeps its packages under
-    # services/<name>/internal/ (docs/architecture/service-template.md).
+    # services/<name>/internal/, except the embedded migrations
+    # (docs/architecture/service-template.md).
     #
     # The file globs are anchored to the repository root with ${base-path}, so a
     # nested directory such as services/<name>/internal/adapters/platform/
@@ -65,8 +66,9 @@ linters:
         # (docs/architecture/service-template.md, "Layers"). The file globs
         # cover every service. depguard matches packages by prefix only, so
         # the denied packages are listed per service: a new service adds its
-        # lines to the three rules. Another service's packages need no entry,
-        # internal/ visibility already keeps them out.
+        # lines to the three rules. Another service's packages need no entry:
+        # internal/ visibility keeps them out, and an import of another
+        # service's migrations is caught in review.
         layer-domain:
           list-mode: lax
           files:
@@ -78,6 +80,8 @@ linters:
           deny:
             - pkg: github.com/pinai4/merch-store/services/catalog/internal/
               desc: domain imports no other package of the service (docs/architecture/service-template.md)
+            - pkg: github.com/pinai4/merch-store/services/catalog/migrations
+              desc: only app applies the migrations (docs/architecture/service-template.md)
         layer-usecase:
           list-mode: lax
           files:
@@ -87,6 +91,8 @@ linters:
               desc: usecase does not import adapters; declare a port instead (docs/architecture/service-template.md)
             - pkg: github.com/pinai4/merch-store/services/catalog/internal/app
               desc: usecase does not import app (docs/architecture/service-template.md)
+            - pkg: github.com/pinai4/merch-store/services/catalog/migrations
+              desc: only app applies the migrations (docs/architecture/service-template.md)
         layer-adapters:
           list-mode: lax
           files:
@@ -94,6 +100,8 @@ linters:
           deny:
             - pkg: github.com/pinai4/merch-store/services/catalog/internal/app
               desc: adapters do not import app (docs/architecture/service-template.md)
+            - pkg: github.com/pinai4/merch-store/services/catalog/migrations
+              desc: only app applies the migrations (docs/architecture/service-template.md)
 
 formatters:
   enable:
