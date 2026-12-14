@@ -6,7 +6,9 @@ How a Go service is laid out and where code goes. Only what the code does not sh
 
 ```
 services/<name>/
-├── cmd/<name>/main.go      # loads config, calls app
+├── cmd/
+│   ├── <name>/main.go      # loads config, calls app
+│   └── seed/main.go        # applies the migrations and loads the demo data (`task <name>:seed`)
 ├── internal/
 │   ├── domain/             # aggregates, entities, rules, write repository ports; no external dependencies
 │   ├── usecase/            # use case handlers, read ports and read models
@@ -19,13 +21,12 @@ services/<name>/
 │   │       ├── redis/
 │   │       ├── kafka/      # producers
 │   │       └── <system>/   # client of another service or a third party (inventory, stripe)
+│   ├── seed/               # demo data for local development, embedded SQL
 │   └── app/                # composition root: wiring, lifecycle, graceful shutdown
 ├── migrations/             # SQL migrations and migrations.go, which embeds them
-├── seed/                   # demo data for local development, loaded with `task <name>:seed`
 ├── tests/                  # integration tests (//go:build integration), folders mirror the tested package's path
 │   ├── app/                # the whole service: start, serve, stop
 │   ├── migrations/
-│   ├── seed/
 │   ├── in/kafka/
 │   ├── out/postgres/
 │   └── out/kafka/
@@ -37,7 +38,7 @@ A folder is created when the service needs it.
 
 `migrations` is the only package outside `internal/` and `cmd/`, and it holds nothing but the embedded files ([§8.1](README.md#81-dependency-rules)).
 
-Seed data is never loaded by the service itself. A seed file can be run again without changing the rows it created: fixed ids and `ON CONFLICT DO NOTHING`.
+Demo data is loaded by the separate binary `cmd/seed`, never by the service, and only `cmd/seed` imports `internal/seed`, so the service binary does not carry the data. The seed can be run again without changing the rows it created: fixed ids and `ON CONFLICT DO NOTHING`.
 
 ## Layers
 

@@ -21,26 +21,14 @@ tasks:
       - go build -o "{{.ROOT_DIR}}/bin/catalog" ./cmd/catalog
       - '"{{.ROOT_DIR}}/bin/catalog"'
 
-  # psql runs in the Postgres container, as the catalog user: the tables belong
-  # to it. The password is in the environment of the container (compose.yaml).
-  # The service creates the tables when it starts, so it must have run once.
   seed:
-    desc: Load the demo products of services/catalog/seed/demo.sql into the compose database; can be run again (run catalog:run once first, it creates the tables)
-    deps: [":docker:check", ":compose:env:check"]
-    dir: "{{.ROOT_DIR}}/deploy/compose"
+    desc: Apply the migrations and load the demo products into the database of services/catalog/.env; can be run again (start the stack with compose:up first)
+    dotenv: [.env]
+    preconditions:
+      - sh: test -f .env
+        msg: "services/catalog/.env is missing. Create it from the example: cp services/catalog/.env.example services/catalog/.env"
     cmds:
-      - |
-        set -eu
-        psql_catalog() {
-          docker compose exec -T postgres sh -c \
-            'PGPASSWORD="$CATALOG_DB_PASSWORD" exec psql -h localhost -U catalog -d catalog --no-psqlrc -v ON_ERROR_STOP=1 "$@"' psql "$@"
-        }
-        migrated="$(psql_catalog -tAc "SELECT to_regclass('variants') IS NOT NULL" </dev/null)"
-        if [ "$migrated" != t ]; then
-          echo "The catalog database has no tables yet. Start the service once, it creates them: task catalog:run" >&2
-          exit 1
-        fi
-        psql_catalog --single-transaction < "{{.MODULE}}/seed/demo.sql"
+      - go run ./cmd/seed
 
   test:
     desc: Run the unit tests of the catalog service

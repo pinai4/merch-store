@@ -1,9 +1,8 @@
 //go:build integration
 
-package seed_test
+package app_test
 
 import (
-	"os"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -11,23 +10,21 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/pinai4/merch-store/services/catalog/migrations"
-
-	"github.com/pinai4/merch-store/platform/testcontainers/pgtest"
+	"github.com/pinai4/merch-store/services/catalog/internal/app"
+	"github.com/pinai4/merch-store/services/catalog/internal/seed"
 )
 
-// TestDemoSeed runs seed/demo.sql twice, as running `task catalog:seed` again
-// does.
-func TestDemoSeed(t *testing.T) {
-	demo, err := os.ReadFile("../../seed/demo.sql")
+// TestSeed loads the demo data twice, starting from an empty database, as
+// running `task catalog:seed` again does.
+func TestSeed(t *testing.T) {
+	databaseURL := startPostgres(t)
+	pool, err := pgxpool.New(t.Context(), databaseURL)
 	require.NoError(t, err)
-	pool := pgtest.Pool(t, migrations.FS)
+	t.Cleanup(pool.Close)
 
-	_, err = pool.Exec(t.Context(), string(demo))
-	require.NoError(t, err)
+	require.NoError(t, app.Seed(t.Context(), databaseURL, seed.Demo))
 	products, variants := tableRows(t, pool, "products"), tableRows(t, pool, "variants")
 	assert.Len(t, products, 3)
-	assert.NotEmpty(t, variants)
 
 	var withoutVariants int
 	err = pool.QueryRow(t.Context(), `
@@ -36,10 +33,16 @@ func TestDemoSeed(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, withoutVariants, "every product has a variant")
 
-	_, err = pool.Exec(t.Context(), string(demo))
-	require.NoError(t, err)
+	require.NoError(t, app.Seed(t.Context(), databaseURL, seed.Demo))
 	assert.Equal(t, products, tableRows(t, pool, "products"))
 	assert.Equal(t, variants, tableRows(t, pool, "variants"))
+
+	t.Run("a failing statement rolls back the ones before it", func(t *testing.T) {
+		err := app.Seed(t.Context(), databaseURL, "DELETE FROM variants; SELECT 1/0;")
+
+		require.ErrorContains(t, err, "seed: ")
+		assert.Equal(t, variants, tableRows(t, pool, "variants"))
+	})
 }
 
 // tableRows returns every row of table as text, in a stable order.

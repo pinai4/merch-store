@@ -68,12 +68,9 @@ The init script runs only once per volume. After a change to it, or to a passwor
 
 ### Demo data
 
-A service creates its tables when it starts, so after the first `compose:up` and after every `compose:reset` the databases have no tables and no data. To fill the catalog with the demo products of [`services/catalog/seed/demo.sql`](../../services/catalog/seed/demo.sql):
+After the first `compose:up` and after every `compose:reset` the service databases are empty. `task catalog:seed` creates the tables of the catalog and loads the demo products of [`demo.sql`](../../services/catalog/internal/seed/demo.sql). It connects with `DATABASE_URL` of `services/catalog/.env`, and the service does not have to run.
 
-1. Start the service once: `task catalog:run`. It applies its migrations.
-2. With the stack running, run `task catalog:seed`, in another terminal if the service is still running.
-
-`catalog:seed` can be run again: it adds missing rows and does not update existing ones.
+It can be run again: it adds missing rows and does not update existing ones.
 
 ### Opening `psql`
 
