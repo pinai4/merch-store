@@ -20,8 +20,12 @@ services/<name>/
 │   │       ├── kafka/      # producers
 │   │       └── <system>/   # client of another service or a third party (inventory, stripe)
 │   └── app/                # composition root: wiring, lifecycle, graceful shutdown
-├── migrations/
+├── migrations/             # SQL migrations and migrations.go, which embeds them
+├── seed/                   # demo data for local development, loaded with `task <name>:seed`
 ├── tests/                  # integration tests (//go:build integration), folders mirror the tested package's path
+│   ├── app/                # the whole service: start, serve, stop
+│   ├── migrations/
+│   ├── seed/
 │   ├── in/kafka/
 │   ├── out/postgres/
 │   └── out/kafka/
@@ -30,6 +34,10 @@ services/<name>/
 ```
 
 A folder is created when the service needs it.
+
+`migrations` is the only package outside `internal/` and `cmd/`, and it holds nothing but the embedded files ([§8.1](README.md#81-dependency-rules)).
+
+Seed data is never loaded by the service itself. A seed file can be run again without changing the rows it created: fixed ids and `ON CONFLICT DO NOTHING`.
 
 ## Layers
 
