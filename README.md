@@ -49,6 +49,7 @@ A Go service runs from the host with the variables of its `.env`, created from t
 
 ```sh
 cp services/catalog/.env.example services/catalog/.env   # once
+task catalog:seed      # create the tables and load the demo products; again after compose:reset
 task catalog:run       # gRPC on :50051; Ctrl-C stops it gracefully
 ```
 
