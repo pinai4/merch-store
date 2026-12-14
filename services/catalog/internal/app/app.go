@@ -7,16 +7,25 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	grpcv1 "github.com/pinai4/merch-store/services/catalog/internal/adapters/in/grpc/v1"
+	"github.com/pinai4/merch-store/services/catalog/migrations"
 
 	"github.com/pinai4/merch-store/platform/auth"
 	"github.com/pinai4/merch-store/platform/closer"
 	"github.com/pinai4/merch-store/platform/grpcx"
 	"github.com/pinai4/merch-store/platform/logger"
+	"github.com/pinai4/merch-store/platform/migrator"
 	potel "github.com/pinai4/merch-store/platform/otel"
 	catalogv1 "github.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1"
 )
+
+// postgresPingTimeout limits the first connection to the database, so that a
+// server that does not answer stops the start instead of blocking it.
+const postgresPingTimeout = 10 * time.Second
 
 // App is the catalog service: the resources its components share and the
 // components that run on them.
@@ -38,7 +47,8 @@ type component struct {
 }
 
 // New builds the service from cfg: first the resources shared by the
-// components, then the components. ctx bounds the background work started
+// components, then the components. It applies the database migrations, so the
+// components start on the current schema. ctx bounds the background work started
 // here, such as the refresh of the token signing keys; pass the context that
 // is cancelled when the service stops. Every resource and component registers
 // its shutdown step right after it is created; when New fails, what was
@@ -60,6 +70,14 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		return nil, err
 	}
 	c.Add("otel", shutdownOtel)
+
+	pool, err := newPostgresPool(ctx, cfg.DatabaseURL, c)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrator.Up(ctx, pool, migrations.FS); err != nil {
+		return nil, err
+	}
 
 	// Components.
 	grpcServer, err := newGRPCServer(ctx, cfg, log, c)
@@ -99,6 +117,25 @@ func (a *App) Run(ctx context.Context) error {
 		a.log.InfoContext(ctx, "stopped")
 	}
 	return errors.Join(errs...)
+}
+
+// newPostgresPool returns a connection pool to the database at url after
+// checking that the database answers.
+func newPostgresPool(ctx context.Context, url string, c *closer.Closer) (*pgxpool.Pool, error) {
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: %w", err)
+	}
+	// Close waits until every connection is returned to the pool; the closer
+	// limits the wait.
+	c.Add("postgres", func(context.Context) error { pool.Close(); return nil })
+
+	pingCtx, cancel := context.WithTimeout(ctx, postgresPingTimeout)
+	defer cancel()
+	if err := pool.Ping(pingCtx); err != nil {
+		return nil, fmt.Errorf("postgres: ping: %w", err)
+	}
+	return pool, nil
 }
 
 // newGRPCServer builds the gRPC server of every served API version with the
