@@ -415,7 +415,7 @@ Monorepo with independent Go modules tied together by `go.work`.
 
 Every Go service follows the same hexagonal template: `domain` (the model and its rules), `usecase` (use cases and the ports they declare), `adapters/in` and `adapters/out` (inbound and outbound adapters, grouped by technology, or by external system for outbound clients) and `app` (wiring and lifecycle), with dependencies pointing inward: `adapters → usecase → domain`. Use cases separate commands from queries, and queries read through read models instead of aggregates.
 
-The layout and the rules are in [service-template.md](service-template.md); the reasons in [ADR 0014](adr/0014-go-service-template.md) and, for the wiring, [ADR 0015](adr/0015-service-wiring.md).
+The layout and the rules are in [service-template.md](service-template.md); the reasons in [ADR 0014](adr/0014-go-service-template.md), for the wiring in [ADR 0015](adr/0015-service-wiring.md) and for validation and error logging in [ADR 0016](adr/0016-input-validation.md).
 
 ### 8.3 Contracts
 
