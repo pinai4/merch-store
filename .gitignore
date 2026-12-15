@@ -20,7 +20,9 @@ go.work.sum
 # Node.js and Next.js
 node_modules/
 .next/
-out/
+# Static export of a Next.js app; only under web/, so that adapters/out/ and
+# tests/out/ of the Go services are not ignored.
+/web/*/out/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
