@@ -1,0 +1,29 @@
+package usecase
+
+import "context"
+
+// ProductReader reads products for the queries of the catalog.
+type ProductReader interface {
+	// ListProducts returns up to limit products that have at least one
+	// variant, ordered by id, with ids greater than afterID; an empty afterID
+	// starts at the first product. Each product has its variants ordered by
+	// SKU.
+	ListProducts(ctx context.Context, afterID string, limit int) ([]ProductView, error)
+}
+
+// ProductView is a product as the queries return it.
+type ProductView struct {
+	ID          string
+	Title       string
+	Description string
+	Variants    []VariantView
+}
+
+// VariantView is a purchasable variant of a product.
+type VariantView struct {
+	SKU        string
+	Attributes map[string]string
+	// PriceCents is the price of one unit in US cents
+	// (docs/architecture/README.md §6).
+	PriceCents int64
+}

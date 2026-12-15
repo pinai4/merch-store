@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	grpcv1 "github.com/pinai4/merch-store/services/catalog/internal/adapters/in/grpc/v1"
+	"github.com/pinai4/merch-store/services/catalog/internal/adapters/out/postgres"
+	"github.com/pinai4/merch-store/services/catalog/internal/usecase"
 	"github.com/pinai4/merch-store/services/catalog/migrations"
 
 	"github.com/pinai4/merch-store/platform/auth"
@@ -80,7 +82,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	}
 
 	// Components.
-	grpcServer, err := newGRPCServer(ctx, cfg, log, c)
+	grpcServer, err := newGRPCServer(ctx, cfg, log, c, pool)
 	if err != nil {
 		return nil, err
 	}
@@ -139,16 +141,18 @@ func newPostgresPool(ctx context.Context, url string, c *closer.Closer) (*pgxpoo
 }
 
 // newGRPCServer builds the gRPC server of every served API version with the
-// auth interceptor and its token verifier. It fails when a registered method
-// has no rule in the auth policy.
-func newGRPCServer(ctx context.Context, cfg Config, log *slog.Logger, c *closer.Closer) (component, error) {
+// auth interceptor and its token verifier, and the use cases it calls with
+// their ports on pool. It fails when a registered method has no rule in the
+// auth policy.
+func newGRPCServer(ctx context.Context, cfg Config, log *slog.Logger, c *closer.Closer, pool *pgxpool.Pool) (component, error) {
 	verifier, err := auth.NewVerifier(ctx, cfg.Auth, log)
 	if err != nil {
 		return component{}, err
 	}
 	policy := grpcv1.Policy()
 	srv := grpcx.New(cfg.GRPC, log, grpcx.WithUnaryInterceptors(auth.UnaryInterceptor(verifier, policy)))
-	catalogv1.RegisterCatalogServiceServer(srv.GRPC(), grpcv1.NewCatalogServer())
+	listProducts := usecase.NewListProductsHandler(postgres.NewProductReader(pool))
+	catalogv1.RegisterCatalogServiceServer(srv.GRPC(), grpcv1.NewCatalogServer(listProducts))
 
 	if err := policy.Check(srv.GRPC().GetServiceInfo()); err != nil {
 		return component{}, fmt.Errorf("auth policy: %w", err)

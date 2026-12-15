@@ -1,0 +1,107 @@
+package v1_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+
+	grpcv1 "github.com/pinai4/merch-store/services/catalog/internal/adapters/in/grpc/v1"
+	"github.com/pinai4/merch-store/services/catalog/internal/usecase"
+
+	catalogv1 "github.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1"
+)
+
+// stubReader returns the same products, or err, on every call.
+type stubReader struct {
+	products []usecase.ProductView
+	err      error
+}
+
+func (s stubReader) ListProducts(context.Context, string, int) ([]usecase.ProductView, error) {
+	return s.products, s.err
+}
+
+func newServer(r usecase.ProductReader) *grpcv1.CatalogServer {
+	return grpcv1.NewCatalogServer(usecase.NewListProductsHandler(r))
+}
+
+func TestCatalogServer_ListProducts(t *testing.T) {
+	srv := newServer(stubReader{products: []usecase.ProductView{{
+		ID:          "01980a5c-1c00-7000-8000-000000000002",
+		Title:       "Gopher Mug",
+		Description: "Ceramic mug.",
+		Variants: []usecase.VariantView{
+			{SKU: "MUG-BLACK", Attributes: map[string]string{"colour": "black"}, PriceCents: 1600},
+			{SKU: "MUG-WHITE", Attributes: map[string]string{"colour": "white"}, PriceCents: 1450},
+		},
+	}}})
+
+	resp, err := srv.ListProducts(t.Context(), &catalogv1.ListProductsRequest{PageSize: 5})
+	require.NoError(t, err)
+
+	want := &catalogv1.ListProductsResponse{Products: []*catalogv1.Product{{
+		Id:          "01980a5c-1c00-7000-8000-000000000002",
+		Title:       "Gopher Mug",
+		Description: "Ceramic mug.",
+		Variants: []*catalogv1.Variant{
+			{Sku: "MUG-BLACK", Attributes: map[string]string{"colour": "black"}, PriceCents: 1600},
+			{Sku: "MUG-WHITE", Attributes: map[string]string{"colour": "white"}, PriceCents: 1450},
+		},
+	}}}
+	assert.Truef(t, proto.Equal(want, resp), "got %v", resp)
+}
+
+func TestCatalogServer_ListProductsErrors(t *testing.T) {
+	tests := []struct {
+		name        string
+		reader      stubReader
+		req         *catalogv1.ListProductsRequest
+		wantCode    codes.Code
+		wantMessage string
+		wantLogged  string
+	}{
+		{
+			name:        "a malformed page token",
+			req:         &catalogv1.ListProductsRequest{PageToken: "not a token"},
+			wantCode:    codes.InvalidArgument,
+			wantMessage: "invalid argument: page token is malformed",
+			wantLogged:  "page token is malformed",
+		},
+		{
+			name:        "a negative page size",
+			req:         &catalogv1.ListProductsRequest{PageSize: -1},
+			wantCode:    codes.InvalidArgument,
+			wantMessage: "invalid argument: page size must not be negative, got -1",
+			wantLogged:  "page size must not be negative",
+		},
+		{
+			name:        "a failure of the database",
+			reader:      stubReader{err: errors.New("password authentication failed for user catalog")},
+			req:         &catalogv1.ListProductsRequest{},
+			wantCode:    codes.Internal,
+			wantMessage: "internal error",
+			wantLogged:  "list products: password authentication failed for user catalog",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := newServer(tt.reader).ListProducts(t.Context(), tt.req)
+			require.Error(t, err)
+
+			// What grpc-go sends to the client.
+			st, ok := status.FromError(err)
+			require.True(t, ok, "the error carries a gRPC status")
+			assert.Equal(t, tt.wantCode, st.Code())
+			assert.Equal(t, tt.wantMessage, st.Message())
+
+			// What the logging interceptor of platform/grpcx writes.
+			assert.Contains(t, err.Error(), tt.wantLogged)
+		})
+	}
+}
