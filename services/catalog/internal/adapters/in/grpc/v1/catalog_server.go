@@ -1,6 +1,10 @@
 package v1
 
 import (
+	"context"
+
+	"github.com/pinai4/merch-store/services/catalog/internal/usecase"
+
 	catalogv1 "github.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1"
 )
 
@@ -8,9 +12,47 @@ import (
 // implement yet return Unimplemented.
 type CatalogServer struct {
 	catalogv1.UnimplementedCatalogServiceServer
+
+	listProducts *usecase.ListProductsHandler
 }
 
-// NewCatalogServer returns the CatalogService server.
-func NewCatalogServer() *CatalogServer {
-	return &CatalogServer{}
+// NewCatalogServer returns the CatalogService server on the use case
+// handlers.
+func NewCatalogServer(listProducts *usecase.ListProductsHandler) *CatalogServer {
+	return &CatalogServer{listProducts: listProducts}
+}
+
+// ListProducts returns a page of products.
+func (s *CatalogServer) ListProducts(ctx context.Context, req *catalogv1.ListProductsRequest) (*catalogv1.ListProductsResponse, error) {
+	res, err := s.listProducts.Handle(ctx, usecase.ListProductsQuery{
+		PageSize:  int(req.GetPageSize()),
+		PageToken: req.GetPageToken(),
+	})
+	if err != nil {
+		return nil, toStatus(err)
+	}
+
+	products := make([]*catalogv1.Product, len(res.Products))
+	for i, p := range res.Products {
+		products[i] = toProduct(p)
+	}
+	return &catalogv1.ListProductsResponse{Products: products, NextPageToken: res.NextPageToken}, nil
+}
+
+// toProduct converts a product read model to its message.
+func toProduct(p usecase.ProductView) *catalogv1.Product {
+	variants := make([]*catalogv1.Variant, len(p.Variants))
+	for i, v := range p.Variants {
+		variants[i] = &catalogv1.Variant{
+			Sku:        v.SKU,
+			Attributes: v.Attributes,
+			PriceCents: v.PriceCents,
+		}
+	}
+	return &catalogv1.Product{
+		Id:          p.ID,
+		Title:       p.Title,
+		Description: p.Description,
+		Variants:    variants,
+	}
 }

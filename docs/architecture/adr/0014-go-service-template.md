@@ -1,6 +1,6 @@
 # 0014. Go service template
 
-Status: accepted. Amended by [0015](0015-service-wiring.md).
+Status: accepted. Amended by [0015](0015-service-wiring.md) and [0016](0016-input-validation.md).
 
 ## Context
 

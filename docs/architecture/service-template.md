@@ -1,6 +1,8 @@
 # Go service template
 
-How a Go service is laid out and where code goes. Only what the code does not show and no linter checks is written here; the reasons are in [ADR 0014](adr/0014-go-service-template.md) and, for the wiring, [ADR 0015](adr/0015-service-wiring.md).
+How a Go service is laid out and where code goes. Only what the code does not show and no linter checks is written here; the reasons are in [ADR 0014](adr/0014-go-service-template.md), for the wiring in [ADR 0015](adr/0015-service-wiring.md) and for validation and error logging in [ADR 0016](adr/0016-input-validation.md).
+
+The reference implementation is [`services/catalog`](../../services/catalog): `ListProducts` goes through every layer, from the gRPC adapter through the use case and its read port to the Postgres adapter, with unit tests of the use case and integration tests of the adapter and the service.
 
 ## Layout
 
@@ -81,10 +83,18 @@ When `usecase` becomes hard to navigate, split it into `usecase/query` and `usec
 - Packages with the same name in `in/` and `out/` (`kafka`) are imported with aliases in `app`.
 - Integration tests of an adapter sit in `tests/` under the adapter's path below `adapters/` (`tests/out/postgres`).
 
+## Validation
+
+- A use case does not trust its caller. It checks the input it uses before acting on it, and the domain keeps its invariants in aggregates and value objects. Whichever adapter calls it, invalid input does not get past the use case.
+- A use case returns an error as soon as it finds a problem; it does not try to collect every problem first. Some checks need the database or another service, and gathering all of them would make the use case more complex with no gain for the business logic. Cheap checks done together, such as the format of several fields, may be reported in one error.
+- An inbound adapter checks the format of a request (required fields, length, range, pattern) before calling the use case. A form is the typical case: the client gets all field errors at once, as `InvalidArgument` with `google.rpc.BadRequest` field violations, and the use case is not called. These checks are for the client; the use case does not rely on them.
+- An endpoint whose client gains nothing from adapter checks has none and relies on the use case. `ListProducts` is one: the page size comes from the client's code and the page token from the server.
+
 ## Errors
 
 - `usecase` declares sentinel errors (`ErrNotFound`, `ErrInvalidArgument`, …); `domain` declares domain errors. Wrap them with `%w`.
 - Each inbound gRPC version folder maps them to gRPC status codes in one function. Any other error becomes `Internal`, and its text is not sent to the client.
+- Errors are logged once, by the logging interceptor of `platform/grpcx`; adapters and use cases do not log them. An `Internal` error keeps its cause for that log: its `Error()` returns the cause and its `GRPCStatus()` the fixed status sent to the client.
 
 ## Wiring
 

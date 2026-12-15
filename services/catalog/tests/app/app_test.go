@@ -52,14 +52,24 @@ func TestApp(t *testing.T) {
 		}, 5*time.Second, 20*time.Millisecond)
 	})
 
-	t.Run("public methods pass auth and are not implemented yet", func(t *testing.T) {
+	t.Run("public methods pass auth", func(t *testing.T) {
 		catalog := catalogv1.NewCatalogServiceClient(conn)
 
-		_, err := catalog.ListProducts(t.Context(), &catalogv1.ListProductsRequest{})
-		assert.Equal(t, codes.Unimplemented, status.Code(err))
+		// The database has no products.
+		resp, err := catalog.ListProducts(t.Context(), &catalogv1.ListProductsRequest{})
+		require.NoError(t, err)
+		assert.Empty(t, resp.GetProducts())
+		assert.Empty(t, resp.GetNextPageToken())
 
 		_, err = catalog.GetProduct(t.Context(), &catalogv1.GetProductRequest{Id: "1"})
-		assert.Equal(t, codes.Unimplemented, status.Code(err))
+		assert.Equal(t, codes.Unimplemented, status.Code(err), "not implemented yet")
+	})
+
+	t.Run("a malformed page token is InvalidArgument", func(t *testing.T) {
+		catalog := catalogv1.NewCatalogServiceClient(conn)
+
+		_, err := catalog.ListProducts(t.Context(), &catalogv1.ListProductsRequest{PageToken: "not a token"})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
 	})
 
 	stop()
