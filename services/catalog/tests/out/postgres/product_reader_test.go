@@ -21,19 +21,25 @@ func productID(n int) string {
 	return fmt.Sprintf("01980a5c-1c00-7000-8000-%012d", n)
 }
 
-func TestProductReader_ListProducts(t *testing.T) {
+// Products 1 to productsWithVariants have variants and are inserted out of
+// order; product noVariantsProduct has none, and the reader does not return it.
+const (
+	productsWithVariants = 7                        // a count
+	noVariantsProduct    = productsWithVariants + 1 // a product number for productID
+)
+
+// newReader returns a ProductReader on a migrated database with the test
+// products.
+func newReader(t *testing.T) *postgres.ProductReader {
+	t.Helper()
 	pool := pgtest.Pool(t, migrations.FS)
 
-	// Seven products with variants, inserted out of order, and one without a
-	// variant, which is not listed.
-	const withVariants = 7
-	const withoutVariants = withVariants + 1
-	for _, n := range []int{5, 2, 7, 1, withoutVariants, 4, 6, 3} {
+	for _, n := range []int{5, 2, 7, 1, noVariantsProduct, 4, 6, 3} {
 		_, err := pool.Exec(t.Context(),
 			`INSERT INTO products (id, title, description) VALUES ($1, $2, $3)`,
 			productID(n), fmt.Sprintf("Product %d", n), fmt.Sprintf("Description %d", n))
 		require.NoError(t, err)
-		if n == withoutVariants {
+		if n == noVariantsProduct {
 			continue
 		}
 		// Every product gets n%3+1 variants, inserted in reverse SKU order.
@@ -44,15 +50,30 @@ func TestProductReader_ListProducts(t *testing.T) {
 			require.NoError(t, err)
 		}
 	}
+	return postgres.NewProductReader(pool)
+}
 
-	reader := postgres.NewProductReader(pool)
+// product5 is the test product 5 as the reader returns it.
+var product5 = usecase.ProductView{
+	ID:          productID(5),
+	Title:       "Product 5",
+	Description: "Description 5",
+	Variants: []usecase.VariantView{
+		{SKU: "P5-V0", Attributes: map[string]string{"size": "0", "n": "5"}, PriceCents: 500},
+		{SKU: "P5-V1", Attributes: map[string]string{"size": "1", "n": "5"}, PriceCents: 501},
+		{SKU: "P5-V2", Attributes: map[string]string{"size": "2", "n": "5"}, PriceCents: 502},
+	},
+}
+
+func TestProductReader_ListProducts(t *testing.T) {
+	reader := newReader(t)
 
 	t.Run("paging returns every product with a variant exactly once", func(t *testing.T) {
 		// The page size of the use case plus the extra product it asks for.
 		const pageSize = 2
 		var got []string
 		after := ""
-		for range withVariants {
+		for range productsWithVariants {
 			page, err := reader.ListProducts(t.Context(), after, pageSize+1)
 			require.NoError(t, err)
 			if len(page) > pageSize {
@@ -67,7 +88,7 @@ func TestProductReader_ListProducts(t *testing.T) {
 			after = page[len(page)-1].ID
 		}
 
-		want := make([]string, withVariants)
+		want := make([]string, productsWithVariants)
 		for i := range want {
 			want[i] = productID(i + 1)
 		}
@@ -78,22 +99,32 @@ func TestProductReader_ListProducts(t *testing.T) {
 		page, err := reader.ListProducts(t.Context(), productID(4), 1)
 		require.NoError(t, err)
 
-		want := []usecase.ProductView{{
-			ID:          productID(5),
-			Title:       "Product 5",
-			Description: "Description 5",
-			Variants: []usecase.VariantView{
-				{SKU: "P5-V0", Attributes: map[string]string{"size": "0", "n": "5"}, PriceCents: 500},
-				{SKU: "P5-V1", Attributes: map[string]string{"size": "1", "n": "5"}, PriceCents: 501},
-				{SKU: "P5-V2", Attributes: map[string]string{"size": "2", "n": "5"}, PriceCents: 502},
-			},
-		}}
-		assert.Equal(t, want, page)
+		assert.Equal(t, []usecase.ProductView{product5}, page)
 	})
 
 	t.Run("after the last product the page is empty", func(t *testing.T) {
-		page, err := reader.ListProducts(t.Context(), productID(withVariants), 10)
+		page, err := reader.ListProducts(t.Context(), productID(productsWithVariants), 10)
 		require.NoError(t, err)
 		assert.Empty(t, page)
+	})
+}
+
+func TestProductReader_GetProduct(t *testing.T) {
+	reader := newReader(t)
+
+	t.Run("a product comes with its variants ordered by SKU", func(t *testing.T) {
+		got, err := reader.GetProduct(t.Context(), productID(5))
+		require.NoError(t, err)
+		assert.Equal(t, product5, got)
+	})
+
+	t.Run("an unknown id is ErrNotFound", func(t *testing.T) {
+		_, err := reader.GetProduct(t.Context(), productID(99))
+		require.ErrorIs(t, err, usecase.ErrNotFound)
+	})
+
+	t.Run("a product without a variant is ErrNotFound", func(t *testing.T) {
+		_, err := reader.GetProduct(t.Context(), productID(noVariantsProduct))
+		require.ErrorIs(t, err, usecase.ErrNotFound)
 	})
 }

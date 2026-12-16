@@ -17,7 +17,8 @@ import (
 	catalogv1 "github.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1"
 )
 
-// stubReader returns the same products, or err, on every call.
+// stubReader returns the same products, or err, on every call. GetProduct
+// returns the first product, or ErrNotFound when there is none.
 type stubReader struct {
 	products []usecase.ProductView
 	err      error
@@ -27,12 +28,23 @@ func (s stubReader) ListProducts(context.Context, string, int) ([]usecase.Produc
 	return s.products, s.err
 }
 
-func newServer(r usecase.ProductReader) *grpcv1.CatalogServer {
-	return grpcv1.NewCatalogServer(usecase.NewListProductsHandler(r))
+func (s stubReader) GetProduct(context.Context, string) (usecase.ProductView, error) {
+	if s.err != nil {
+		return usecase.ProductView{}, s.err
+	}
+	if len(s.products) == 0 {
+		return usecase.ProductView{}, usecase.ErrNotFound
+	}
+	return s.products[0], nil
 }
 
-func TestCatalogServer_ListProducts(t *testing.T) {
-	srv := newServer(stubReader{products: []usecase.ProductView{{
+func newServer(r usecase.ProductReader) *grpcv1.CatalogServer {
+	return grpcv1.NewCatalogServer(usecase.NewListProductsHandler(r), usecase.NewGetProductHandler(r))
+}
+
+// mug is a product with two variants, and mugMessage its message.
+var (
+	mug = usecase.ProductView{
 		ID:          "01980a5c-1c00-7000-8000-000000000002",
 		Title:       "Gopher Mug",
 		Description: "Ceramic mug.",
@@ -40,12 +52,8 @@ func TestCatalogServer_ListProducts(t *testing.T) {
 			{SKU: "MUG-BLACK", Attributes: map[string]string{"colour": "black"}, PriceCents: 1600},
 			{SKU: "MUG-WHITE", Attributes: map[string]string{"colour": "white"}, PriceCents: 1450},
 		},
-	}}})
-
-	resp, err := srv.ListProducts(t.Context(), &catalogv1.ListProductsRequest{PageSize: 5})
-	require.NoError(t, err)
-
-	want := &catalogv1.ListProductsResponse{Products: []*catalogv1.Product{{
+	}
+	mugMessage = &catalogv1.Product{
 		Id:          "01980a5c-1c00-7000-8000-000000000002",
 		Title:       "Gopher Mug",
 		Description: "Ceramic mug.",
@@ -53,7 +61,16 @@ func TestCatalogServer_ListProducts(t *testing.T) {
 			{Sku: "MUG-BLACK", Attributes: map[string]string{"colour": "black"}, PriceCents: 1600},
 			{Sku: "MUG-WHITE", Attributes: map[string]string{"colour": "white"}, PriceCents: 1450},
 		},
-	}}}
+	}
+)
+
+func TestCatalogServer_ListProducts(t *testing.T) {
+	srv := newServer(stubReader{products: []usecase.ProductView{mug}})
+
+	resp, err := srv.ListProducts(t.Context(), &catalogv1.ListProductsRequest{PageSize: 5})
+	require.NoError(t, err)
+
+	want := &catalogv1.ListProductsResponse{Products: []*catalogv1.Product{mugMessage}}
 	assert.Truef(t, proto.Equal(want, resp), "got %v", resp)
 }
 
@@ -101,6 +118,71 @@ func TestCatalogServer_ListProductsErrors(t *testing.T) {
 			assert.Equal(t, tt.wantMessage, st.Message())
 
 			// What the logging interceptor of platform/grpcx writes.
+			assert.Contains(t, err.Error(), tt.wantLogged)
+		})
+	}
+}
+
+func TestCatalogServer_GetProduct(t *testing.T) {
+	srv := newServer(stubReader{products: []usecase.ProductView{mug}})
+
+	resp, err := srv.GetProduct(t.Context(), &catalogv1.GetProductRequest{Id: mug.ID})
+	require.NoError(t, err)
+
+	want := &catalogv1.GetProductResponse{Product: mugMessage}
+	assert.Truef(t, proto.Equal(want, resp), "got %v", resp)
+}
+
+func TestCatalogServer_GetProductErrors(t *testing.T) {
+	const unknownID = "01980a5c-1c00-7000-8000-000000000099"
+	tests := []struct {
+		name        string
+		reader      stubReader
+		req         *catalogv1.GetProductRequest
+		wantCode    codes.Code
+		wantMessage string
+		wantLogged  string
+	}{
+		{
+			name:        "an unknown id",
+			req:         &catalogv1.GetProductRequest{Id: unknownID},
+			wantCode:    codes.NotFound,
+			wantMessage: "not found: product " + unknownID + " does not exist",
+			wantLogged:  "product " + unknownID + " does not exist",
+		},
+		{
+			name:        "a malformed id",
+			req:         &catalogv1.GetProductRequest{Id: "1"},
+			wantCode:    codes.InvalidArgument,
+			wantMessage: `invalid argument: product id "1" is malformed`,
+			wantLogged:  "product id",
+		},
+		{
+			name:        "no id",
+			req:         &catalogv1.GetProductRequest{},
+			wantCode:    codes.InvalidArgument,
+			wantMessage: `invalid argument: product id "" is malformed`,
+			wantLogged:  "product id",
+		},
+		{
+			name:        "a failure of the database",
+			reader:      stubReader{err: errors.New("password authentication failed for user catalog")},
+			req:         &catalogv1.GetProductRequest{Id: unknownID},
+			wantCode:    codes.Internal,
+			wantMessage: "internal error",
+			wantLogged:  "get product " + unknownID + ": password authentication failed for user catalog",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := newServer(tt.reader).GetProduct(t.Context(), tt.req)
+			require.Error(t, err)
+
+			st, ok := status.FromError(err)
+			require.True(t, ok, "the error carries a gRPC status")
+			assert.Equal(t, tt.wantCode, st.Code())
+			assert.Equal(t, tt.wantMessage, st.Message())
+
 			assert.Contains(t, err.Error(), tt.wantLogged)
 		})
 	}
