@@ -16,6 +16,8 @@ func toStatus(err error) error {
 	switch {
 	case errors.Is(err, usecase.ErrInvalidArgument):
 		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, usecase.ErrNotFound):
+		return status.Error(codes.NotFound, err.Error())
 	default:
 		return internalError{cause: err}
 	}

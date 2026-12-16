@@ -6,8 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -120,9 +118,7 @@ func decodePageToken(token string) (string, error) {
 	if err := dec.Decode(&t); err != nil || dec.More() {
 		return "", errMalformed
 	}
-	// Product ids are UUIDs in canonical form; anything else was not issued
-	// here and would fail in the database instead.
-	if id, err := uuid.Parse(t.After); err != nil || id.String() != t.After {
+	if !validProductID(t.After) {
 		return "", errMalformed
 	}
 	return t.After, nil

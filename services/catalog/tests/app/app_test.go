@@ -61,8 +61,15 @@ func TestApp(t *testing.T) {
 		assert.Empty(t, resp.GetProducts())
 		assert.Empty(t, resp.GetNextPageToken())
 
-		_, err = catalog.GetProduct(t.Context(), &catalogv1.GetProductRequest{Id: "1"})
-		assert.Equal(t, codes.Unimplemented, status.Code(err), "not implemented yet")
+		_, err = catalog.GetProduct(t.Context(), &catalogv1.GetProductRequest{Id: "01980a5c-1c00-7000-8000-000000000001"})
+		assert.Equal(t, codes.NotFound, status.Code(err))
+	})
+
+	t.Run("a malformed product id is InvalidArgument", func(t *testing.T) {
+		catalog := catalogv1.NewCatalogServiceClient(conn)
+
+		_, err := catalog.GetProduct(t.Context(), &catalogv1.GetProductRequest{Id: "1"})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
 	})
 
 	t.Run("a malformed page token is InvalidArgument", func(t *testing.T) {

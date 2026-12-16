@@ -75,3 +75,37 @@ func (r *ProductReader) ListProducts(ctx context.Context, afterID string, limit 
 	}
 	return products, nil
 }
+
+// getProduct selects the product with id $1 with its variants, one row per
+// variant ordered by SKU. A product without a variant has no rows.
+const getProduct = `
+	SELECT p.id::text, p.title, p.description, v.sku, v.attributes, v.price_cents
+	FROM products p
+	JOIN variants v ON v.product_id = p.id
+	WHERE p.id = $1::uuid
+	ORDER BY v.sku`
+
+// GetProduct implements usecase.ProductReader.
+func (r *ProductReader) GetProduct(ctx context.Context, id string) (usecase.ProductView, error) {
+	rows, err := r.pool.Query(ctx, getProduct, id)
+	if err != nil {
+		return usecase.ProductView{}, fmt.Errorf("select product: %w", err)
+	}
+	defer rows.Close()
+
+	var p usecase.ProductView
+	for rows.Next() {
+		var v usecase.VariantView
+		if err := rows.Scan(&p.ID, &p.Title, &p.Description, &v.SKU, &v.Attributes, &v.PriceCents); err != nil {
+			return usecase.ProductView{}, fmt.Errorf("select product: %w", err)
+		}
+		p.Variants = append(p.Variants, v)
+	}
+	if err := rows.Err(); err != nil {
+		return usecase.ProductView{}, fmt.Errorf("select product: %w", err)
+	}
+	if len(p.Variants) == 0 {
+		return usecase.ProductView{}, usecase.ErrNotFound
+	}
+	return p, nil
+}

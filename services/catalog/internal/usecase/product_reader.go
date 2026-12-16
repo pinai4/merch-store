@@ -9,6 +9,10 @@ type ProductReader interface {
 	// starts at the first product. Each product has its variants ordered by
 	// SKU.
 	ListProducts(ctx context.Context, afterID string, limit int) ([]ProductView, error)
+	// GetProduct returns the product with the given id and its variants
+	// ordered by SKU. It returns ErrNotFound when no product has the id or the
+	// product has no variant, as ListProducts does not return such a product.
+	GetProduct(ctx context.Context, id string) (ProductView, error)
 }
 
 // ProductView is a product as the queries return it.
