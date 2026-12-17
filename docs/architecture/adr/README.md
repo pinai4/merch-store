@@ -20,3 +20,4 @@ Each record is short: context, decision, consequences. New decisions get the nex
 | [0014](0014-go-service-template.md) | Go service template: layers, use cases, CQRS at the application level, ports, wiring |
 | [0015](0015-service-wiring.md) | Service wiring: shared resources in `New`, a function per component, components run concurrently (amends 0014) |
 | [0016](0016-input-validation.md) | Input validation: the use case checks its input, inbound adapters check request format for their clients; errors logged by the interceptor (amends 0014) |
+| [0017](0017-frontend-stack.md) | Frontend stack: JavaScript ready for TypeScript, shadcn/ui, openid-client, generated API client (amends 0008) |
