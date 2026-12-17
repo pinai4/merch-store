@@ -5,10 +5,21 @@ plain HTTP and not described in proto (docs/architecture/README.md §5.1): the
 Stripe webhook of `payments` and the SSE stream of `notifications`. They are
 added in phases 4 and 6.
 
-The spec of the REST/JSON API is generated from proto and lives in
-[`../gen/openapi/merch.swagger.json`](../gen/openapi/merch.swagger.json). Do not
-edit it by hand: change the proto files and run `task shared:proto:gen`. The
-spec is committed, and the JS client of the web apps is generated from it.
+The spec of the REST/JSON API is generated from proto by `protoc-gen-openapiv2`
+as OpenAPI 2.0 (Swagger) and lives in
+[`../gen/openapi/merch.swagger.json`](../gen/openapi/merch.swagger.json). An
+OpenAPI 3.0 spec is derived from it, with the same paths, operations and
+schemas, in
+[`../gen/openapi/merch.openapi.json`](../gen/openapi/merch.openapi.json); the
+JS client of the web apps is generated from the v3 spec, because
+`openapi-typescript` reads OpenAPI 3 only (ADR 0017). The conversion is done by
+`openapi2to3` in the `tools` module (`tools/cmd/openapi2to3`, built on
+kin-openapi's `openapi2conv`), which `task shared:proto:gen` runs right after
+`buf generate`.
+
+Do not edit either spec by hand: change the proto files and run
+`task shared:proto:gen`. Both specs are committed, and the generated-code check
+in CI fails when either differs from the proto sources.
 
 What proto does not carry (the API title and version, security definitions,
 error responses, examples) is set in

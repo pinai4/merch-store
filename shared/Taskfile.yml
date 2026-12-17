@@ -20,9 +20,14 @@ tasks:
       - '{{.BUF}} breaking --against "../.git#ref={{.AGAINST}},subdir=shared"'
 
   proto:gen:
-    desc: Generate Go code (gen/go/proto), the OpenAPI spec (gen/openapi) and the Envoy descriptor set (gen/descriptor) from proto files
+    desc: Generate Go code (gen/go/proto), the OpenAPI v2 and v3 specs (gen/openapi) and the Envoy descriptor set (gen/descriptor) from proto files
     cmds:
       - "{{.BUF}} generate"
+      # OpenAPI 3 spec derived from the v2 spec that buf has just written; the
+      # JS client of the web apps is generated from it (ADR 0017). It is
+      # written into the plugin's output directory, which buf's clean empties
+      # first, so it is recreated on every run.
+      - go tool openapi2to3 gen/openapi/merch.swagger.json gen/openapi/merch.openapi.json
       # Descriptor set for Envoy gRPC-JSON transcoding (ADR 0004), see README.md.
       # Imports are included because Envoy resolves google.api.http from the
       # file itself; source info (comments) is excluded because Envoy does not

@@ -4,9 +4,13 @@ version: v2
 
 # Delete each plugin's output directory before generating, so code of removed
 # proto files does not stay behind. Each plugin therefore writes to its own
-# directory under gen/, and nothing else may live in those directories:
-# gen/go/proto/ for Go code, gen/openapi/ for the OpenAPI spec. Hand-written
+# directory under gen/, and nothing hand-written may live in those directories:
+# gen/go/proto/ for Go code, gen/openapi/ for the OpenAPI specs. Hand-written
 # files stay outside gen/, for example the specs in openapi/.
+# gen/openapi/ also holds merch.openapi.json, the OpenAPI 3 spec that
+# `task shared:proto:gen` derives from merch.swagger.json right after
+# `buf generate`. clean deletes it with the plugin output, and the task writes
+# it again on every run.
 # gen/descriptor/ is not a plugin output: `task shared:proto:gen` writes the
 # Envoy descriptor set there with `buf build`, overwriting the single file, so
 # clean does not touch it.
@@ -31,7 +35,8 @@ plugins:
     out: gen/go/proto
     opt: paths=source_relative
   # One OpenAPI v2 spec for all services, merch.swagger.json, generated from the
-  # HTTP annotations; the JS client of the web apps is generated from it.
+  # HTTP annotations. The JS client of the web apps is generated from the
+  # OpenAPI 3 spec derived from it, merch.openapi.json (see clean above).
   # Schemas are named after the message (Product), not package + message
   # (v1Product), as long as the name is unique. Title, version, security
   # definitions, error responses and examples come from openapiv2.config.yaml;
