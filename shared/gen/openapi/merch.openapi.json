@@ -1,0 +1,265 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "description": "Public REST/JSON API of Merch Store. Envoy transcodes it to the gRPC services defined in shared/proto. Field names are lowerCamelCase, and int64 fields are JSON strings, for example \"priceCents\": \"1999\". Errors are google.rpc.Status objects.",
+    "title": "Merch Store API",
+    "version": "v1"
+  },
+  "tags": [
+    {
+      "description": "CatalogService is the public read API of the catalog: the products shown on\nthe marketplace and their variants. It is exposed as REST/JSON through Envoy\ngRPC-JSON transcoding.",
+      "name": "CatalogService"
+    }
+  ],
+  "paths": {
+    "/v1/products": {
+      "get": {
+        "description": "Products are ordered by the server. Pass the next_page_token of a\nresponse as page_token to get the next page. It fails with\nINVALID_ARGUMENT if page_token is not a token returned by this method for\nthe same request.",
+        "operationId": "CatalogService_ListProducts",
+        "parameters": [
+          {
+            "description": "Maximum number of products to return. If zero, the server uses its\ndefault page size; larger values are reduced to the server's maximum.\nThe server may return fewer products than requested.",
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Opaque token from the next_page_token of a previous response. Empty for\nthe first page. All other request fields must match the request that\nreturned the token.",
+            "in": "query",
+            "name": "pageToken",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListProductsResponse"
+                }
+              }
+            },
+            "description": "A successful response."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "page_token is invalid (INVALID_ARGUMENT)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "An unexpected error response."
+          }
+        },
+        "summary": "ListProducts returns a page of products.",
+        "tags": [
+          "CatalogService"
+        ]
+      }
+    },
+    "/v1/products/{id}": {
+      "get": {
+        "description": "It fails with NOT_FOUND if no product has the given id.",
+        "operationId": "CatalogService_GetProduct",
+        "parameters": [
+          {
+            "description": "Identifier of the product, as returned in Product.id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetProductResponse"
+                }
+              }
+            },
+            "description": "A successful response."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "No product has the given id (NOT_FOUND)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "An unexpected error response."
+          }
+        },
+        "summary": "GetProduct returns one product with all its variants.",
+        "tags": [
+          "CatalogService"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Any": {
+        "additionalProperties": true,
+        "properties": {
+          "@type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GetProductResponse": {
+        "description": "GetProductResponse holds the requested product.",
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          }
+        },
+        "type": "object"
+      },
+      "ListProductsResponse": {
+        "description": "ListProductsResponse is one page of products.",
+        "properties": {
+          "nextPageToken": {
+            "description": "Token for the next page, passed as page_token. Empty if this is the last\npage.",
+            "type": "string"
+          },
+          "products": {
+            "description": "Products of this page.",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Product": {
+        "description": "Product is an item of the catalog. It is sold as one or more variants, and\na variant, identified by its SKU, is what a customer buys.",
+        "example": {
+          "description": "Cotton T-shirt with the Merch Store logo.",
+          "id": "prd_01HZX3K9Q2",
+          "title": "Logo T-shirt",
+          "variants": [
+            {
+              "attributes": {
+                "colour": "black",
+                "size": "M"
+              },
+              "priceCents": "1999",
+              "sku": "TSHIRT-BLK-M"
+            }
+          ]
+        },
+        "properties": {
+          "description": {
+            "description": "Description of the product shown on the product page, as plain text.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Opaque, stable identifier of the product.",
+            "type": "string"
+          },
+          "title": {
+            "description": "Display name of the product.",
+            "type": "string"
+          },
+          "variants": {
+            "description": "Purchasable variants of the product, for example one per size and\ncolour. A product shown on the marketplace has at least one variant.",
+            "items": {
+              "$ref": "#/components/schemas/Variant"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "code": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/Any"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Variant": {
+        "description": "Variant is a purchasable version of a product. The SKU identifies it in\ncart, orders and inventory; price and stock belong to the variant.",
+        "example": {
+          "attributes": {
+            "colour": "black",
+            "size": "M"
+          },
+          "priceCents": "1999",
+          "sku": "TSHIRT-BLK-M"
+        },
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Attributes that distinguish this variant from the other variants of the\nproduct, keyed by attribute name, for example {\"size\": \"M\",\n\"colour\": \"black\"}.",
+            "type": "object"
+          },
+          "priceCents": {
+            "description": "Price of one unit in US cents. Money is always integer cents in a single\ncurrency, USD.",
+            "format": "int64",
+            "type": "string"
+          },
+          "sku": {
+            "description": "Stock keeping unit: the unique identifier of the variant across the\nwhole catalog.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "description": "Access token issued by Keycloak (realm merch), sent as \"Authorization: Bearer \u003ctoken\u003e\".",
+        "in": "header",
+        "name": "Authorization",
+        "type": "apiKey"
+      }
+    }
+  }
+}
