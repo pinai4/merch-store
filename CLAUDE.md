@@ -4,7 +4,7 @@ Go microservices monorepo with a Next.js frontend. Design is in docs/architectur
 
 ## Rules
 
-- Frontend is JavaScript only. Do not introduce TypeScript.
+- Frontend is JavaScript only, kept ready for a later move to TypeScript (ADR 0017). Do not add TypeScript sources or `tsconfig`; the only `.d.ts` files are generated from the OpenAPI spec.
 - A service imports only `shared` and `platform`, never another service. `platform` does not import `shared`.
 - Before writing code in a Go service, read docs/architecture/service-template.md.
 - Code, comments, commit messages and docs are in English.

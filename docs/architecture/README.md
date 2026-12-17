@@ -38,7 +38,7 @@ The project is a pet project with two explicit goals:
 | Object storage | MinIO (S3-compatible) |
 | Identity and access | Keycloak (OIDC) |
 | API gateway | Envoy (gRPC-JSON transcoding, JWT validation) |
-| Frontend | Next.js (JavaScript), Auth.js |
+| Frontend | Next.js (JavaScript, ready for TypeScript), Tailwind CSS with shadcn/ui, openid-client |
 | Payments | Stripe Hosted Checkout + webhooks |
 | E-mail | SMTP (Mailpit in dev) |
 | Contracts | Protobuf managed with `buf`; OpenAPI generated from proto |
@@ -159,7 +159,7 @@ flowchart TB
 | marketplace | `web/marketplace` | customers, guests | catalog, cart, checkout, orders page |
 | admin | `web/admin` | role `admin` | products, stock, orders, payments, cancellation |
 
-Both apps share a UI package and the JS API client generated from OpenAPI (`web/packages/`). The Next.js server side acts as the backend-for-frontend: it holds the session, attaches the access token to API calls, composes data for pages and proxies the SSE stream. Tokens never reach browser JavaScript.
+Both apps share a UI package (`web/packages/ui`, Tailwind CSS and shadcn/ui) and the JS API client generated from OpenAPI (`web/packages/api-client`) in one pnpm workspace rooted in `web/`. They are written in JavaScript with the conventions that keep a later move to TypeScript small (ADR 0017). The Next.js server side acts as the backend-for-frontend: it holds the session, attaches the access token to API calls, composes data for pages and proxies the SSE stream. Tokens never reach browser JavaScript.
 
 ### 4.2 Backend services
 
@@ -222,7 +222,7 @@ Rules:
 - One Keycloak realm `merch`, exported to JSON in the repository. Keycloak persists to a Postgres database in every environment; the export is the initial state, imported into an empty database (ADR 0013).
 - Clients: `marketplace`, `admin`, plus one confidential client per service for client-credentials calls.
 - Roles: `customer`, `admin`.
-- Web apps use Authorization Code + PKCE through Auth.js; tokens are kept server-side in an encrypted httpOnly cookie.
+- Web apps use Authorization Code + PKCE through `openid-client`; tokens are kept server-side in an encrypted (JWE) httpOnly cookie, read and written only by the `sessionStore` module, without the `id_token`. The Next.js server refreshes the access token before it expires (ADR 0017).
 - Envoy rejects unauthenticated requests on protected routes; every service verifies signature and roles again using `platform` middleware.
 - Default deny on the API host: every route needs a valid access token with the audience `merch-api`, except the public routes, an explicit list in `deploy/envoy/envoy.yaml` (method and path). A new REST method is protected until it is added there. Envoy answers 401 for a missing or invalid token and 403 for a wrong audience, with a JSON `google.rpc.Status` body.
 - Signing keys are rotated in three steps, because Envoy fetches the keys again only when its cache expires (5 minutes), not on an unknown key id: publish the new key without signing with it, make it the active key after the cache time, keep the old key for verification until the tokens it signed have expired.
@@ -422,7 +422,7 @@ The layout and the rules are in [service-template.md](service-template.md); the 
 - `buf` for linting, breaking-change detection and code generation.
 - Packages are versioned: `merch.<service>.v1`.
 - Generated Go code is committed to `shared`; CI fails if it differs from the proto sources.
-- OpenAPI is generated from proto (`protoc-gen-openapiv2`) into one spec in `shared/gen/openapi/`; the JS client for the web apps is generated from it. Generated files live under `shared/gen/`, hand-written OpenAPI under `shared/openapi/`. Metadata that proto does not carry (title, version, security definitions, error responses, examples) is set in the plugin configuration `shared/openapiv2.config.yaml`, not as options in the proto files.
+- OpenAPI is generated from proto (`protoc-gen-openapiv2`) into one spec in `shared/gen/openapi/`. An OpenAPI 3 spec is derived from it with Go tooling and committed next to it; the JS client for the web apps is generated from the v3 spec (ADR 0017). Generated files live under `shared/gen/`, hand-written OpenAPI under `shared/openapi/`. Metadata that proto does not carry (title, version, security definitions, error responses, examples) is set in the plugin configuration `shared/openapiv2.config.yaml`, not as options in the proto files.
 - The proto descriptor set for Envoy transcoding is built with `buf build` as a plain `FileDescriptorSet`, imports included, into `shared/gen/descriptor/merch.binpb` and committed; the compose and the cluster Envoy mount the same file (ADR 0004, ADR 0011).
 
 ## 9. Configuration and secrets
