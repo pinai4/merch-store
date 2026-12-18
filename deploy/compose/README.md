@@ -148,7 +148,7 @@ Envoy is the single entry point, as in the cluster ([§5.1](../../docs/architect
 | Host | Upstream | Notes |
 |---|---|---|
 | `api.merch.localhost` | `catalog:50051` (gRPC) | REST/JSON transcoded to gRPC from [`shared/gen/descriptor/merch.binpb`](../../shared/gen/descriptor/merch.binpb); gRPC errors become a JSON `google.rpc.Status` body. A JWT is required except on the public routes ([JWT validation](#jwt-validation)). With a valid token, a path that matches no HTTP rule and a raw gRPC call get 404 from Envoy (a gRPC client sees `UNIMPLEMENTED`): the external API is REST only; without one, 401 (`UNAUTHENTICATED`). |
-| `merch.localhost` | `marketplace:3000` | |
+| `merch.localhost` | `marketplace:3000` | WebSocket upgrade allowed, for the hot reload of `next dev`. |
 | `auth.merch.localhost` | `keycloak:8080` | The `Host` header is passed unchanged. See [Keycloak](#keycloak). |
 | any other host | — | 404 from Envoy. |
 
