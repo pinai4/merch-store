@@ -14,7 +14,7 @@ How the AI coding agent (Claude Code) is configured in this repository. This pag
 |---|---|---|
 | [`CLAUDE.md`](../../CLAUDE.md) | Project rules and pointers | Every session |
 | [`.claude/settings.json`](../../.claude/settings.json) | Permissions, enabled plugins, disabled built-in features | Every session (settings, not context) |
-| [`.claude/rules/`](../../.claude/rules/) | Rules scoped to files with a `paths:` frontmatter, for example [`go.md`](../../.claude/rules/go.md) for Go files | When the agent reads a matching file |
+| [`.claude/rules/`](../../.claude/rules/) | Rules scoped to files with a `paths:` frontmatter, [`go.md`](../../.claude/rules/go.md) for Go files, [`web.md`](../../.claude/rules/web.md) for the web workspace | When the agent reads a matching file |
 | [`.claude/skills/`](../../.claude/skills/) | Skills: step-by-step workflows such as `/implement-issue` | When invoked |
 | [`docs/process/issue-tracker.md`](../process/issue-tracker.md) | Team process for issues, the board and pull requests; the agent follows it like a developer | When a skill or `CLAUDE.md` points to it |
 
