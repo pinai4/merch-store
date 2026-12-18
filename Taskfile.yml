@@ -260,8 +260,9 @@ tasks:
   # Unit tests run with the race detector in Docker, so no C compiler is
   # needed. Docker is checked first: without it the run fails instead of
   # skipping checks. The checks run in order and stop at the first failure.
+  # MODULES selects the Go modules; the web checks always run.
   check:
-    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, test:race:docker, test:integration); accepts MODULES
+    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, test:race:docker, test:integration, web:lint, web:test, web:build); accepts MODULES
     cmds:
       - task: docker:check
       - task: lint
@@ -269,3 +270,6 @@ tasks:
       - task: compose:envoy:validate
       - task: test:race:docker
       - task: test:integration
+      - task: web:lint
+      - task: web:test
+      - task: web:build
