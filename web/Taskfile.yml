@@ -1,0 +1,63 @@
+# Tasks of the web workspace (ADR 0017), included in the root Taskfile.yml as
+# `web:`. Node.js is pinned in .nvmrc and pnpm in `packageManager` of
+# package.json; pnpm switches to the pinned version by itself.
+version: "3"
+
+vars:
+  NODE_VERSION:
+    sh: cat .nvmrc
+  NODE_MAJOR: '{{splitList "." .NODE_VERSION | first}}'
+
+tasks:
+  install:
+    desc: Install the dependencies of the web workspace from pnpm-lock.yaml
+    deps: [tools:check]
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  dev:
+    desc: Run the marketplace dev server on :3000 (reached through Envoy at http://merch.localhost:8080)
+    deps: [installed:check]
+    cmds:
+      - pnpm --filter marketplace dev
+
+  lint:
+    desc: Lint the web workspace with ESLint and check its formatting with Prettier
+    deps: [installed:check]
+    cmds:
+      - pnpm lint
+
+  fmt:
+    desc: Format the web workspace with Prettier
+    deps: [installed:check]
+    cmds:
+      - pnpm format
+
+  test:
+    desc: Run the unit tests of the web workspace with Vitest
+    deps: [installed:check]
+    cmds:
+      - pnpm test
+
+  build:
+    desc: Build the apps of the web workspace
+    deps: [installed:check]
+    cmds:
+      - pnpm build
+
+  # The major version of Node.js must match .nvmrc; `fnm use` or `nvm use` in
+  # web/ switches to it.
+  tools:check:
+    internal: true
+    preconditions:
+      - sh: command -v pnpm >/dev/null
+        msg: "pnpm is missing. Install it: https://pnpm.io/installation"
+      - sh: test "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)" = "{{.NODE_MAJOR}}"
+        msg: "Node.js {{.NODE_MAJOR}}.x is missing or another major version is active; web/.nvmrc pins {{.NODE_VERSION}}. Run 'fnm use' or 'nvm use' in web/."
+
+  installed:check:
+    internal: true
+    deps: [tools:check]
+    preconditions:
+      - sh: test -d node_modules
+        msg: "The web dependencies are not installed. Run: task web:install"

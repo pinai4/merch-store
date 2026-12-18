@@ -1,0 +1,11 @@
+packages:
+  - marketplace
+  - packages/*
+
+# The plugins of eslint-config-next do not yet list ESLint 10 in their peer
+# ranges, while create-next-app of the same Next.js release installs ESLint 10
+# with them. Remove an entry when the plugin lists ESLint 10.
+overrides:
+  "eslint-plugin-import>eslint:peer": ^10.17.0
+  "eslint-plugin-jsx-a11y>eslint:peer": ^10.17.0
+  "eslint-plugin-react>eslint:peer": ^10.17.0

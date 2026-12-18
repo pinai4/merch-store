@@ -10,7 +10,7 @@ Go · gRPC · Kafka · PostgreSQL · Redis · Keycloak · Envoy · Next.js · St
 
 ## Getting started
 
-Prerequisites: Go, [Task](https://taskfile.dev) v3, Docker with the Compose plugin, curl and jq. The minimum versions, how to install each tool and where every other version is pinned: [`docs/process/dependencies.md`](docs/process/dependencies.md). A C compiler is not needed: `-race` needs cgo, so `task test:race:docker` runs the tests in the `golang` image.
+Prerequisites: Go, [Task](https://taskfile.dev) v3, Docker with the Compose plugin, curl, jq, and for the web apps Node.js and pnpm. The minimum versions, how to install each tool and where every other version is pinned: [`docs/process/dependencies.md`](docs/process/dependencies.md). A C compiler is not needed: `-race` needs cgo, so `task test:race:docker` runs the tests in the `golang` image.
 
 Then, from the repository root:
 
@@ -52,6 +52,16 @@ cp services/catalog/.env.example services/catalog/.env   # once
 task catalog:seed      # create the tables and load the demo products; again after compose:reset
 task catalog:run       # gRPC on :50051; Ctrl-C stops it gracefully
 ```
+
+The marketplace runs from the host the same way, with the Node.js version of `web/.nvmrc` (`fnm use` or `nvm use` in `web/`):
+
+```sh
+cp web/marketplace/.env.example web/marketplace/.env.local   # once
+task web:install       # install the dependencies of the web workspace
+task web:dev           # dev server on :3000, open http://merch.localhost:8080
+```
+
+`task web:lint`, `task web:test` and `task web:build` check the web workspace.
 
 ### Editor setup
 

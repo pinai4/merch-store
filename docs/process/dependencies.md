@@ -15,11 +15,15 @@ The only tools a developer installs. `task doctor` checks them and reports every
 | curl | 7.76 (`--fail-with-body` of `compose:token`) | `tools:install:golangci-lint`, `compose:token` | present |
 | jq | 1.6 (`walk` of `compose:keycloak:export`) | `compose:keycloak:export` | present |
 | Git | — | the repository; `shared:proto:breaking` reads `.git` | no |
+| Node.js | the major version of [`web/.nvmrc`](../../web/.nvmrc) | every `web:` task | present; the `web:` tasks check the major version |
+| pnpm | 10.0, the first release that switches to the version of `packageManager` by default | every `web:` task | present |
 
 - **Go:** <https://go.dev/doc/install>. Any release from 1.21 on works: with the default `GOTOOLCHAIN=auto`, Go downloads the toolchain pinned in `go.work` on first use. With `GOTOOLCHAIN=local` the installed Go must be at least that version.
 - **Task:** `go install github.com/go-task/task/v3/cmd/task@v<version>`, with the version from `.tool-versions`.
 - **Docker** and **Docker Compose:** <https://docs.docker.com/get-started/get-docker/>. Docker Desktop includes the Compose plugin.
 - **curl**, **jq**, **Git:** the package manager of the system.
+- **Node.js:** with a version manager that reads `.nvmrc`, such as [fnm](https://github.com/Schniz/fnm) or [nvm](https://github.com/nvm-sh/nvm): `fnm use` or `nvm use` in `web/`.
+- **pnpm:** <https://pnpm.io/installation>. pnpm switches to the version pinned in `packageManager` by itself, so the installed release only starts it.
 
 The tasks also use the usual POSIX tools (`sh`, `awk`, `sed`, `sort`, `head`, `mktemp`, `basename`, `id`), which every Linux and macOS system has. Optional: a C compiler, only for `task test:race` on the host (`task test:race:docker` does without it).
 
@@ -41,6 +45,9 @@ Everything else is installed by the tasks or by Go at the version pinned in the 
 | Postgres image of the integration tests | `pgtest.Image` in [`platform/testcontainers/pgtest/pgtest.go`](../../platform/testcontainers/pgtest/pgtest.go) | testcontainers | Together with the compose image, see below. |
 | `golang` image of `test:race:docker` | the `toolchain` directive in `go.work` | Docker | Follows the Go toolchain. |
 | Ryuk image of testcontainers | the `testcontainers-go` version in `platform/go.mod` | testcontainers | Follows `testcontainers-go`. |
+| Node.js | [`web/.nvmrc`](../../web/.nvmrc) | by hand, see above | Change the version, switch to it (`fnm use` or `nvm use`), then `task web:install`, `task web:lint`, `task web:test`, `task web:build`. |
+| pnpm | `packageManager` in [`web/package.json`](../../web/package.json) | pnpm itself, on the first command in `web/` | Change the version, then `task web:install`. |
+| npm packages of the web workspace | `package.json` of the workspace root and of each app or package under `web/`; exact versions in [`web/pnpm-lock.yaml`](../../web/pnpm-lock.yaml) | `task web:install` (`pnpm install --frozen-lockfile`) | In `web/`: `pnpm up --latest -r` or `pnpm --filter <package> add <dependency>@<version>`, then the `web:` checks. Peer ranges that a release of a package does not yet list are allowed in `overrides` of `web/pnpm-workspace.yaml`, with the reason; remove an entry when the package lists the version. |
 | GitHub Actions | commit SHA in `uses:`, with the version in a comment, in [`.github/workflows/`](../../.github/workflows/) | GitHub | Dependabot, once a month, see [Updates](#updates). By hand: replace the SHA and the comment with those of the new release tag, then let `actionlint` and CI run. |
 
 ### The Postgres image
@@ -64,7 +71,7 @@ Dependabot, configured in [`.github/dependabot.yml`](../../.github/dependabot.ym
 | GitHub Actions: every action in `.github/workflows/`, the SHA and its `# vX.Y.Z` comment | Once a month, all actions in one pull request; only releases at least 7 days old. No alerts and no security updates: GitHub raises them only for actions referenced by a version tag, and ours are pinned by SHA, so a vulnerable action is fixed by the monthly update or by hand | `chore(ci): bump the github-actions group …` |
 | Go module dependencies of `platform`, `shared`, `tools` and the services (each listed in `directories` of the `gomod` entry; a new service adds its own) | Only when a dependency has a known vulnerability (Dependabot security updates), one pull request per update | `chore(deps): bump <module> from <old> to <new> in /<dir>` |
 
-Stays manual: version updates of Go modules, the Go toolchain, the tools in `.tool-versions`, the buf dependencies and the Docker images. Dependabot alerts still report a known vulnerability in any Go module dependency of the dependency graph, not in the SHA-pinned actions; the alerts are under Security and quality → Dependabot.
+Stays manual: version updates of Go modules, the npm packages of the web workspace, Node.js, pnpm, the Go toolchain, the tools in `.tool-versions`, the buf dependencies and the Docker images. Dependabot alerts still report a known vulnerability in any Go module dependency of the dependency graph, not in the SHA-pinned actions; the alerts are under Security and quality → Dependabot.
 
 A pull request from Dependabot:
 
