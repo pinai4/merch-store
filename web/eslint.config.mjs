@@ -1,8 +1,11 @@
-// ESLint flat config of the web workspace (ADR 0017). Formatting is left to
-// Prettier: eslint-config-prettier comes last and turns off the rules that
+// ESLint flat config of the web workspace (ADR 0017). The core rules of
+// eslint:recommended come first, so the configs after them (Next.js,
+// jsx-a11y, Prettier) override them where they disagree. Formatting is left
+// to Prettier: eslint-config-prettier comes last and turns off the rules that
 // would conflict with it.
 import { createRequire } from "node:module";
 
+import js from "@eslint/js";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import prettier from "eslint-config-prettier/flat";
 import jsxA11y from "eslint-plugin-jsx-a11y";
@@ -17,6 +20,7 @@ const config = [
   {
     ignores: ["**/.next/", "**/out/", "**/coverage/"],
   },
+  js.configs.recommended,
   ...nextVitals,
   {
     // eslint-config-next registers jsx-a11y with a few of its rules; the
