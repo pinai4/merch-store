@@ -13,7 +13,8 @@ version: "3"
 set: [pipefail]
 
 # Per-module task files, namespaced by module: `task shared:proto:gen`,
-# `task catalog:run`, and the local compose stack: `task compose:up`.
+# `task catalog:run`, the local compose stack: `task compose:up`, and the web
+# workspace: `task web:dev`.
 includes:
   shared:
     taskfile: ./shared
@@ -24,6 +25,9 @@ includes:
   compose:
     taskfile: ./deploy/compose
     dir: ./deploy/compose
+  web:
+    taskfile: ./web
+    dir: ./web
 
 vars:
   BIN: "{{.ROOT_DIR}}/.bin"
@@ -68,7 +72,7 @@ tasks:
   # task depends on it: Task (.tool-versions) and Docker Compose (--wait-timeout
   # of compose:up). The other tools are checked for presence only.
   doctor:
-    desc: Check the tools installed by hand on the host (Go, Task, Docker, Docker Compose, curl, jq)
+    desc: Check the tools installed by hand on the host (Go, Task, Docker, Docker Compose, curl, jq, Node.js, pnpm)
     silent: true
     vars:
       COMPOSE_MIN_VERSION: "2.17.0"
@@ -116,6 +120,15 @@ tasks:
             problem "$tool is missing. Install it with the package manager of your system."
           fi
         done
+
+        # The web tasks check that the major version of Node.js matches
+        # web/.nvmrc; pnpm switches to the version of packageManager itself.
+        if ! command -v node >/dev/null; then
+          problem "node is missing. Install Node.js $(cat "{{.ROOT_DIR}}/web/.nvmrc"), for example with fnm or nvm: https://nodejs.org/en/download"
+        fi
+        if ! command -v pnpm >/dev/null; then
+          problem "pnpm is missing. Install it: https://pnpm.io/installation"
+        fi
 
         if [ "$problems" -gt 0 ]; then
           echo "task doctor: $problems problem(s) found, see docs/process/dependencies.md." >&2
