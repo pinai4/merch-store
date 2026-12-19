@@ -28,6 +28,9 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Snapshots, screenshots and logs of playwright-cli
+.playwright-cli/
+
 # Environment files: keep only the examples
 .env
 .env.*

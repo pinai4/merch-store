@@ -45,6 +45,21 @@ tasks:
     cmds:
       - pnpm build
 
+  # playwright-cli is optional: no other task needs it or its browser. Its
+  # configuration is .playwright/cli.config.json, which it reads from the
+  # current directory, so run it from web/.
+  browser:install:
+    desc: Download the Chromium build that the pinned playwright-cli needs, into ~/.cache/ms-playwright
+    deps: [installed:check]
+    cmds:
+      - pnpm exec playwright-cli install-browser chromium
+
+  browser:show:
+    desc: Open the playwright-cli dashboard with a live view of the running browser sessions
+    deps: [installed:check]
+    cmds:
+      - pnpm exec playwright-cli show
+
   # The major version of Node.js must match .nvmrc; `fnm use` or `nvm use` in
   # web/ switches to it.
   tools:check:

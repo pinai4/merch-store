@@ -1,0 +1,12 @@
+{
+  "browser": {
+    "browserName": "chromium"
+  },
+  "network": {
+    "allowedOrigins": [
+      "http://merch.localhost:8080",
+      "http://auth.merch.localhost:8080",
+      "http://api.merch.localhost:8080"
+    ]
+  }
+}

@@ -9,3 +9,9 @@ overrides:
   "eslint-plugin-import>eslint:peer": ^10.17.0
   "eslint-plugin-jsx-a11y>eslint:peer": ^10.17.0
   "eslint-plugin-react>eslint:peer": ^10.17.0
+
+# @playwright/cli ships an agent skill; the project describes the tool in
+# .claude/rules/web.md instead.
+permissions:
+  "@playwright/cli":
+    skills: false
