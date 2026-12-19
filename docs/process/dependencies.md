@@ -45,7 +45,7 @@ Everything else is installed by the tasks or by Go at the version pinned in the 
 | Postgres image of the integration tests | `pgtest.Image` in [`platform/testcontainers/pgtest/pgtest.go`](../../platform/testcontainers/pgtest/pgtest.go) | testcontainers | Together with the compose image, see below. |
 | `golang` image of `test:race:docker` | the `toolchain` directive in `go.work` | Docker | Follows the Go toolchain. |
 | Ryuk image of testcontainers | the `testcontainers-go` version in `platform/go.mod` | testcontainers | Follows `testcontainers-go`. |
-| Node.js | [`web/.nvmrc`](../../web/.nvmrc) | by hand, see above; CI with `actions/setup-node` from `web/.nvmrc` | Change the version, switch to it (`fnm use` or `nvm use`), then `task web:install`, `task web:lint`, `task web:test`, `task web:build`. |
+| Node.js | [`web/.nvmrc`](../../web/.nvmrc) | by hand, see above; CI with `actions/setup-node` from `web/.nvmrc` | Change the version, switch to it (`fnm use` or `nvm use`), then `task web:install`, `task web:lint`, `task web:test`, `task web:build`. On a new major, move `@types/node` to the same major, see [Versions pinned below the latest](#versions-pinned-below-the-latest). |
 | pnpm | `packageManager` in [`web/package.json`](../../web/package.json) | pnpm itself, on the first command in `web/`; CI with `pnpm/action-setup` from `packageManager` | Change the version, then `task web:install`. |
 | npm packages of the web workspace | `package.json` of the workspace root and of each app or package under `web/`; exact versions in [`web/pnpm-lock.yaml`](../../web/pnpm-lock.yaml) | `task web:install` (`pnpm install --frozen-lockfile`) | In `web/`: `pnpm up --latest -r` or `pnpm --filter <package> add <dependency>@<version>`, then the `web:` checks. Peer ranges that a release of a package does not yet list are allowed in `overrides` of `web/pnpm-workspace.yaml`, with the reason; remove an entry when the package lists the version. |
 | GitHub Actions | commit SHA in `uses:`, with the version in a comment, in [`.github/workflows/`](../../.github/workflows/) | GitHub | Dependabot, once a month, see [Updates](#updates). By hand: replace the SHA and the comment with those of the new release tag, then let `actionlint` and CI run. |
@@ -61,6 +61,10 @@ Nothing checks this automatically: the tag changes rarely and by hand, and if th
 ## Versions pinned below the latest
 
 A version pinned on purpose below the latest release gets a comment with the reason next to the pin, for example a `#` comment in `.tool-versions` or `compose.yaml`, or `//` in `go.mod`. Without such a comment, a pin is expected to be updated to the latest release.
+
+`package.json` cannot hold a comment, so its pins are listed here:
+
+- `@types/node` in `web/marketplace/package.json` stays on the major of [`web/.nvmrc`](../../web/.nvmrc), so the editor offers only the Node.js APIs the app runs on. `pnpm up --latest -r` moves it to the newest major; after it, run `pnpm --filter marketplace add -D "@types/node@$(cut -d. -f1 .nvmrc)"` in `web/`.
 
 ## Updates
 
