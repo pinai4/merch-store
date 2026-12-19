@@ -66,6 +66,13 @@ task web:dev           # dev server on :3000, open http://merch.localhost:8080
 
 `task web:lint`, `task web:test` and `task web:build` check the web workspace.
 
+Optional: [playwright-cli](docs/process/dependencies.md#optional-tools), a command-line browser for checking the running marketplace, also used by coding agents. Its browser is downloaded once; nothing else needs it:
+
+```sh
+task web:browser:install   # download its Chromium into ~/.cache/ms-playwright
+task web:browser:show      # watch the running browser sessions live
+```
+
 ### Editor setup
 
 Integration tests carry the build tag `integration` ([§12](docs/architecture/README.md#12-development-process)). Without the tag the editor's Go tooling ignores these files: no completion, no diagnostics. Enable it once in your editor; the settings are not committed.

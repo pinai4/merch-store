@@ -29,6 +29,12 @@ The tasks also use the usual POSIX tools (`sh`, `awk`, `sed`, `sort`, `head`, `m
 
 The minimum versions of Docker Compose and Task are the ones `task doctor` checks; the Compose minimum is the `COMPOSE_MIN_VERSION` variable of the `doctor` task in [`Taskfile.yml`](../../Taskfile.yml). When a task starts to depend on a newer version of a host tool, raise the minimum in this table and, for Task or Compose, in the check.
 
+## Optional tools
+
+Not needed by any check: `task check`, the `web:` lint, test and build tasks and CI run without them.
+
+- **playwright-cli** (`@playwright/cli`), a command-line browser for checking the web apps by hand or by a coding agent: render, styles, navigation, the Keycloak login. It is a devDependency of the web workspace, installed by `task web:install` and run with `pnpm exec playwright-cli` from `web/`, or `pnpm -C web exec playwright-cli` from the repository root; how an agent uses it is in [`.claude/rules/web.md`](../../.claude/rules/web.md). Its browser is downloaded once with `task web:browser:install`: the Chromium build that the pinned `playwright-core` expects, into `~/.cache/ms-playwright/` (about 700 MB: the full browser for `--headed` and the dashboard, a headless shell for the rest), outside the repository and without root. After an update of the package, run the task again. `task web:browser:show` opens a live view of the running browser sessions. The configuration, [`web/.playwright/cli.config.json`](../../web/.playwright/cli.config.json), selects the browser and limits it to the hosts of the local stack; it is read from the current directory, so the tool runs from `web/`. pnpm does not link the agent skill the package ships: `permissions` in `web/pnpm-workspace.yaml` denies it.
+
 ## Pinned in the repository
 
 Everything else is installed by the tasks or by Go at the version pinned in the repository.
