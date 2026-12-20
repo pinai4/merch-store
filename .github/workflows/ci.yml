@@ -17,9 +17,10 @@
 #             (envoy --mode validate with the image and mounts of compose).
 # web         runs `task web:install`, the drift check of the API client
 #             (regenerate its types from the OpenAPI 3 spec and fail if the
-#             committed files differ), `task web:lint`, `task web:test` and
-#             `task web:build` for the web workspace (ADR 0017) when web/ or
-#             the generated OpenAPI specs in shared/gen/openapi/ changed.
+#             committed files differ), `task web:lint`, `task web:typecheck`,
+#             `task web:test` and `task web:build` for the web workspace (ADR
+#             0017, 0018) when web/ or the generated OpenAPI specs in
+#             shared/gen/openapi/ changed.
 # ci          always runs and fails if any job above failed; it is the check to
 #             make required, because the jobs above are skipped or renamed from
 #             one change to the next (a required check that never runs stays
@@ -332,6 +333,9 @@ jobs:
 
       - name: Lint
         run: task web:lint
+
+      - name: Type check
+        run: task web:typecheck
 
       - name: Test
         run: task web:test

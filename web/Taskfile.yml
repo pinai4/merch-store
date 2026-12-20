@@ -39,6 +39,27 @@ tasks:
     cmds:
       - pnpm test
 
+  # Every jsconfig.json of the workspace is a project of the type check (ADR
+  # 0018), so a new app or package is checked without editing this task. Every
+  # project is checked, and the task fails if any of them has an error.
+  typecheck:
+    desc: Type-check the JavaScript of every app and package with tsc and its jsconfig.json
+    silent: true
+    deps: [installed:check]
+    cmds:
+      - |
+        projects=$(find . -name node_modules -prune -o -name .next -prune -o -name jsconfig.json -print | sort)
+        if [ -z "$projects" ]; then
+          echo "No jsconfig.json found in the web workspace." >&2
+          exit 1
+        fi
+        failed=0
+        for project in $projects; do
+          echo "tsc --noEmit -p $project"
+          pnpm exec tsc --noEmit -p "$project" || failed=1
+        done
+        exit "$failed"
+
   build:
     desc: Build the apps of the web workspace
     deps: [installed:check]

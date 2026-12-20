@@ -34,7 +34,11 @@ const priceCents = int64ToNumber(data?.product?.variants?.[0]?.priceCents);
 
 When `getAccessToken` returns a token, the request carries `Authorization: Bearer <token>`; without the function, or when it returns `undefined`, the request has no `Authorization` header.
 
-The editor checks the paths, parameters and response fields against `schema.d.ts` through `checkJs`. A type of the schema is referenced in JSDoc:
+The first argument of `GET` is one of the keys of `paths` in `schema.d.ts`, the path as written in the spec with its `{placeholders}`. The path, the parameters and the response fields are checked against `schema.d.ts` by the type check (ADR 0018): in the editor through `checkJs`, and by `task web:typecheck`, which `task check` and CI run. A path that is not in the spec, a wrong parameter or an `int64` field used as a number fails the check.
+
+The types are not checked at runtime: `data` is the parsed JSON as the API sent it, so a response that does not match the spec is not detected.
+
+A type of the schema is referenced in JSDoc:
 
 ```js
 /** @typedef {import("@merch-store/api-client/schema").components["schemas"]["Product"]} Product */
