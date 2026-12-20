@@ -18,8 +18,10 @@ kin-openapi's `openapi2conv`), which `task shared:proto:gen` runs right after
 `buf generate`.
 
 Do not edit either spec by hand: change the proto files and run
-`task shared:proto:gen`. Both specs are committed, and the generated-code check
-in CI fails when either differs from the proto sources.
+`task shared:proto:gen`, then `task web:api:gen`, which regenerates the types
+of the JS client in `web/packages/api-client` from the v3 spec. Both specs and
+the client types are committed, and the generated-code checks in CI fail when
+any of them differs from the proto sources.
 
 What proto does not carry (the API title and version, security definitions,
 error responses, examples) is set in
@@ -37,7 +39,8 @@ The generated spec describes the same mapping:
 - `int64` and `uint64` fields are JSON strings, for example
   `"priceCents": "1999"`, because a JavaScript `number` cannot hold every
   64-bit integer. The spec marks them as `type: string, format: int64`. The JS
-  client must convert them, for example with `Number()` for values known to be
-  safe integers such as prices in cents, or with `BigInt()` otherwise.
+  client must convert them: with `int64ToNumber` of `@merch-store/api-client`
+  for values known to be safe integers such as prices in cents, or with
+  `BigInt()` otherwise.
 - Fields with default values (`0`, `""`, empty lists) may be omitted from a
   response; a client treats a missing field as its default.

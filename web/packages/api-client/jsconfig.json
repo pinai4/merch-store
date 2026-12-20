@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "maxNodeModuleJsDepth": 0,
+    "skipLibCheck": true
+  },
+  "exclude": ["node_modules", "coverage"]
+}
