@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": true,
+  "tsx": false,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@merch-store/ui/components",
+    "utils": "@merch-store/ui/lib/utils",
+    "hooks": "@merch-store/ui/hooks",
+    "lib": "@merch-store/ui/lib",
+    "ui": "@merch-store/ui/components"
+  }
+}

@@ -9,7 +9,8 @@
     "maxNodeModuleJsDepth": 0,
     "skipLibCheck": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@merch-store/ui/*": ["../packages/ui/src/*"]
     }
   },
   "exclude": ["node_modules", ".next", "coverage"]
