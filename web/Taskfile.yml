@@ -45,6 +45,15 @@ tasks:
     cmds:
       - pnpm build
 
+  # The types of the API client are generated from the OpenAPI 3 spec that
+  # `task shared:proto:gen` writes; run this after it. The CI web job runs it
+  # and fails when the committed schema.d.ts differs.
+  api:gen:
+    desc: Generate the types of the API client (packages/api-client/src/schema.d.ts) from shared/gen/openapi/merch.openapi.json
+    deps: [installed:check]
+    cmds:
+      - pnpm --filter @merch-store/api-client gen
+
   # playwright-cli is optional: no other task needs it or its browser. Its
   # configuration is .playwright/cli.config.json, which it reads from the
   # current directory, so run it from web/.

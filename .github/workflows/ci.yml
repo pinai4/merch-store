@@ -15,7 +15,9 @@
 # actionlint  lints the workflows in .github/workflows/ with `task lint:actions`.
 # envoy       validates the Envoy configuration with `task compose:envoy:validate`
 #             (envoy --mode validate with the image and mounts of compose).
-# web         runs `task web:install`, `task web:lint`, `task web:test` and
+# web         runs `task web:install`, the drift check of the API client
+#             (regenerate its types from the OpenAPI 3 spec and fail if the
+#             committed files differ), `task web:lint`, `task web:test` and
 #             `task web:build` for the web workspace (ADR 0017) when web/ or
 #             the generated OpenAPI specs in shared/gen/openapi/ changed.
 # ci          always runs and fails if any job above failed; it is the check to
@@ -312,6 +314,21 @@ jobs:
 
       - name: Install
         run: task web:install
+
+      # Regenerates the types of the API client from the committed OpenAPI 3
+      # spec and fails on any difference, including a new file that was never
+      # committed. A proto change whose specs were regenerated but whose client
+      # was not fails here; one whose specs were not fails in the proto job.
+      - name: API client drift check
+        run: |
+          task web:api:gen
+          if [[ -n $(git status --porcelain) ]]; then
+            echo "::error::The API client differs from the OpenAPI spec. Run 'task web:api:gen' and commit the result."
+            git status --short
+            git diff --stat
+            exit 1
+          fi
+          echo "The API client matches the OpenAPI spec."
 
       - name: Lint
         run: task web:lint

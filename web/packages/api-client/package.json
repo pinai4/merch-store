@@ -1,0 +1,22 @@
+{
+  "name": "@merch-store/api-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./schema": "./src/schema.d.ts"
+  },
+  "scripts": {
+    "gen": "openapi-typescript ../../../shared/gen/openapi/merch.openapi.json --output src/schema.d.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
