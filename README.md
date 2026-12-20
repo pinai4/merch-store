@@ -31,6 +31,7 @@ task compose:envoy:validate  # envoy --mode validate on the gateway configuratio
 task test:race:docker  # unit tests with the race detector, in Docker
 task test:integration  # integration tests in every Go module (needs Docker), never cached
 task web:lint          # ESLint and the Prettier check on the web workspace
+task web:typecheck     # type check of the web workspace with tsc and each jsconfig.json
 task web:test          # unit tests of the web workspace with Vitest
 task web:build         # build of the web apps
 ```
@@ -64,7 +65,7 @@ task web:install       # install the dependencies of the web workspace
 task web:dev           # dev server on :3000, open http://merch.localhost:8080
 ```
 
-`task web:lint`, `task web:test` and `task web:build` check the web workspace.
+`task web:lint`, `task web:typecheck`, `task web:test` and `task web:build` check the web workspace.
 
 Optional: [playwright-cli](docs/process/dependencies.md#optional-tools), a command-line browser for checking the running marketplace, also used by coding agents. Its browser is downloaded once; nothing else needs it:
 
