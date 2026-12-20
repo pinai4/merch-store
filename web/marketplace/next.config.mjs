@@ -20,6 +20,15 @@ const nextConfig = {
   // for coding agents; ours live in .claude/rules/web.md.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // The UI package ships its JSX sources; Next.js bundles and compiles them.
+  transpilePackages: ["@merch-store/ui"],
+  // Tailwind CSS v4 runs as a Turbopack loader on every stylesheet; the
+  // styles and theme live in @merch-store/ui (globals.css).
+  turbopack: {
+    rules: {
+      "*.css": { loaders: ["@tailwindcss/turbopack"] },
+    },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

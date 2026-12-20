@@ -11,4 +11,15 @@ describe("HomePage", () => {
       screen.getByRole("heading", { level: 1, name: "Merch Store" }),
     ).toBeInTheDocument();
   });
+
+  it("shows the placeholder card with a link styled as a UI button", () => {
+    render(<HomePage />);
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Coming soon" }),
+    ).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Browse products" });
+    expect(link).toHaveAttribute("href", "/");
+    expect(link).toHaveAttribute("data-slot", "button");
+  });
 });

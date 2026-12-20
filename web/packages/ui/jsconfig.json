@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "jsx": "react-jsx",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "maxNodeModuleJsDepth": 0,
+    "skipLibCheck": true,
+    "paths": {
+      "@merch-store/ui/*": ["./src/*"]
+    }
+  },
+  "exclude": ["node_modules", "coverage"]
+}
