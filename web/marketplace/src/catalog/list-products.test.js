@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createCookieJar } from "@/auth/cookie-jar.fixture";
+
 import { fetchProductPage } from "./list-products";
+
+// A guest: the client asks the session for a token and finds none.
+vi.mock("next/headers", () => ({ cookies: async () => createCookieJar() }));
 
 // One mock for the whole file: the API client is created once and keeps the
 // fetch it found then.

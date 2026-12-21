@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { takeLoginFlow } from "@/auth/login-flow-store";
@@ -18,7 +19,8 @@ export async function GET(request) {
     if (!flow) {
       throw new Error("no login was started in this browser, or it expired");
     }
-    await writeSession(await finishLogin(new URL(request.url).search, flow));
+    const session = await finishLogin(new URL(request.url).search, flow);
+    await writeSession(session, await cookies());
     return NextResponse.redirect(new URL("/", APP_URL), 303);
   } catch (error) {
     logAuthError("Login failed", error);

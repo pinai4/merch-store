@@ -84,27 +84,74 @@ export async function finishLogin(search, flow) {
     idTokenExpected: true,
   });
   const claims = tokens.claims();
-  const { access_token, refresh_token, id_token, expires_in } = tokens;
-  // Keycloak extension: the lifetime of the refresh token.
-  const refreshExpiresIn = tokens.refresh_expires_in;
-  if (
-    !claims ||
-    !refresh_token ||
-    !id_token ||
-    expires_in === undefined ||
-    typeof refreshExpiresIn !== "number"
-  ) {
+  if (!claims || !tokens.refresh_token || !tokens.id_token) {
     throw new Error("The token response is incomplete");
   }
+  return toSession(tokens, {
+    refreshToken: tokens.refresh_token,
+    idToken: tokens.id_token,
+    user: { sub: claims.sub, name: displayName(claims) },
+  });
+}
 
+/**
+ * Exchanges the refresh token of the session for new tokens. Keycloak may
+ * leave out a new refresh token or ID token; the session keeps its own then.
+ *
+ * @param {Session} session
+ * @returns {Promise<Session>}
+ * @throws {Error} When Keycloak refuses the refresh token, see
+ *   {@link isRefusedByKeycloak}, or cannot be reached.
+ */
+export async function refreshTokens(session) {
+  const config = await getConfiguration();
+  const tokens = await client.refreshTokenGrant(config, session.refreshToken);
+  const claims = tokens.claims();
+  if (claims && claims.sub !== session.user.sub) {
+    throw new Error("The refreshed tokens belong to another user");
+  }
+  return toSession(tokens, {
+    refreshToken: tokens.refresh_token ?? session.refreshToken,
+    idToken: tokens.id_token ?? session.idToken,
+    user: claims
+      ? { sub: claims.sub, name: displayName(claims) }
+      : session.user,
+  });
+}
+
+/**
+ * Whether Keycloak answered a token request with an OAuth error, such as
+ * `invalid_grant` for an expired or revoked refresh token, as opposed to being
+ * unreachable or failing on its side.
+ *
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+export function isRefusedByKeycloak(error) {
+  return error instanceof client.ResponseBodyError && error.status < 500;
+}
+
+/**
+ * Builds the session from a token response and the parts that the caller
+ * takes from it or keeps from the previous session.
+ *
+ * @param {client.TokenEndpointResponse} tokens
+ * @param {Pick<Session, "refreshToken" | "idToken" | "user">} rest
+ * @returns {Session}
+ */
+function toSession(tokens, rest) {
+  const { access_token, expires_in } = tokens;
+  // Keycloak extension: the lifetime of the refresh token.
+  const refreshExpiresIn = tokens.refresh_expires_in;
+  if (expires_in === undefined || typeof refreshExpiresIn !== "number") {
+    throw new Error("The token response is incomplete");
+  }
   const now = Math.floor(Date.now() / 1000);
   return {
+    ...rest,
     accessToken: access_token,
-    refreshToken: refresh_token,
-    idToken: id_token,
     accessTokenExpiresAt: now + expires_in,
     refreshTokenExpiresAt: now + refreshExpiresIn,
-    user: { sub: claims.sub, name: displayName(claims) },
   };
 }
 

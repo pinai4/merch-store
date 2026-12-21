@@ -1,5 +1,4 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { z } from "zod";
 
 import { cookieAttributes, decrypt, encrypt } from "./encrypted-cookie";
@@ -39,19 +38,30 @@ const schema = z.object({
  * @typedef {z.infer<typeof schema>} Session
  */
 
+/**
+ * Cookies that carry the session between the browser and the server:
+ * `await cookies()` of next/headers in Server Components and route handlers,
+ * `request.cookies` and `response.cookies` in the proxy.
+ *
+ * @typedef {object} SessionCookies
+ * @property {(name: string) => { value: string } | undefined} get
+ * @property {(name: string, value: string, options?: object) => unknown} set
+ * @property {(name: string) => unknown} delete
+ */
+
 /** @param {number} index */
 const partName = (index) => `${NAME}.${index}`;
 
 /**
  * Reads the session from the cookies of the request.
  *
+ * @param {Pick<SessionCookies, "get">} cookies
  * @returns {Promise<Session | undefined>} `undefined` when there is no valid session.
  */
-export async function readSession() {
-  const store = await cookies();
+export async function readSession(cookies) {
   let value = "";
   for (let index = 0; index < MAX_PARTS; index++) {
-    const part = store.get(partName(index))?.value;
+    const part = cookies.get(partName(index))?.value;
     if (!part) {
       break;
     }
@@ -64,13 +74,14 @@ export async function readSession() {
 }
 
 /**
- * Writes the session to the cookies of the response. Works only in a route
- * handler or a server function.
+ * Writes the session to the cookies of the response. Server Components cannot
+ * set cookies: call it in a route handler, a server function or the proxy.
  *
  * @param {Session} session
+ * @param {SessionCookies} cookies
  * @throws {Error} When the session does not fit into the allowed cookies.
  */
-export async function writeSession(session) {
+export async function writeSession(session, cookies) {
   const value = await encrypt(session, PURPOSE, session.refreshTokenExpiresAt);
   const count = Math.ceil(value.length / PART_SIZE);
   if (count > MAX_PARTS) {
@@ -78,26 +89,27 @@ export async function writeSession(session) {
       `The session needs ${count} cookies, more than the limit of ${MAX_PARTS}`,
     );
   }
-  const store = await cookies();
   const expires = new Date(session.refreshTokenExpiresAt * 1000);
   for (let index = 0; index < MAX_PARTS; index++) {
     const part = value.slice(index * PART_SIZE, (index + 1) * PART_SIZE);
     if (part) {
-      store.set(partName(index), part, { ...cookieAttributes(), expires });
+      cookies.set(partName(index), part, { ...cookieAttributes(), expires });
     } else {
       // Left over from a longer session.
-      store.delete(partName(index));
+      cookies.delete(partName(index));
     }
   }
 }
 
 /**
- * Removes the session cookies. Works only in a route handler or a server
- * function.
+ * Removes the session from the cookies of the response. Server Components
+ * cannot set cookies: call it in a route handler, a server function or the
+ * proxy.
+ *
+ * @param {SessionCookies} cookies
  */
-export async function clearSession() {
-  const store = await cookies();
+export async function clearSession(cookies) {
   for (let index = 0; index < MAX_PARTS; index++) {
-    store.delete(partName(index));
+    cookies.delete(partName(index));
   }
 }

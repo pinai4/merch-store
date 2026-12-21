@@ -143,7 +143,7 @@ describe("callback", () => {
     const response = await callback(callbackRequest(params));
 
     expect(location(response).href).toBe(`${app}/`);
-    expect(await readSession()).toMatchObject({
+    expect(await readSession(store)).toMatchObject({
       accessToken: "access",
       refreshToken: "refresh",
       user: { sub: "user-1", name: "Dev Customer" },
@@ -160,13 +160,13 @@ describe("callback", () => {
     Object.assign(idTokenClaims, { name: "", preferred_username: "customer" });
     await callback(callbackRequest(params));
 
-    expect((await readSession())?.user.name).toBe("customer");
+    expect((await readSession(store))?.user.name).toBe("customer");
   });
 
   /** @param {Response} response */
   async function expectNoSession(response) {
     expect(location(response).href).toBe(`${app}/login-error`);
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   }
 
   it("rejects another state without asking for tokens", async () => {
@@ -248,7 +248,7 @@ describe("logout", () => {
   };
 
   it("removes the session and ends the one of Keycloak", async () => {
-    await writeSession(session);
+    await writeSession(session, store);
     const url = location(await logout(logoutRequest({ origin: app })));
 
     expect(url.origin + url.pathname).toBe(`${endpoint}/logout`);
@@ -257,7 +257,7 @@ describe("logout", () => {
       id_token_hint: "id-token",
       post_logout_redirect_uri: `${app}/`,
     });
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 
   it("leaves the confirmation to Keycloak when the session is gone", async () => {
@@ -270,22 +270,22 @@ describe("logout", () => {
   /** @type {Record<string, string>[]} */
   const foreign = [{ origin: "http://evil.example" }, { origin: "null" }, {}];
   it.each(foreign)("refuses a request with the headers %j", async (headers) => {
-    await writeSession(session);
+    await writeSession(session, store);
     const response = await logout(logoutRequest(headers));
 
     expect(response.status).toBe(403);
-    expect(await readSession()).toEqual(session);
+    expect(await readSession(store)).toEqual(session);
   });
 
   it("removes the session even when Keycloak is down", async () => {
     vi.resetModules();
     const { POST: freshLogout } = await import("./logout/route");
     fetchMock.mockRejectedValueOnce(new Error("connection refused"));
-    await writeSession(session);
+    await writeSession(session, store);
 
     const response = await freshLogout(logoutRequest({ origin: app }));
 
     expect(location(response).href).toBe(`${app}/`);
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 });
