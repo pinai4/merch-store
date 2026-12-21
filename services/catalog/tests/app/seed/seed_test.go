@@ -27,7 +27,7 @@ func TestRun(t *testing.T) {
 
 	require.NoError(t, seed.Run(t.Context(), cfg))
 	products, variants := tableRows(t, pool, "products"), tableRows(t, pool, "variants")
-	assert.Len(t, products, 3)
+	assert.Len(t, products, 15)
 
 	var withoutVariants int
 	err = pool.QueryRow(t.Context(), `
