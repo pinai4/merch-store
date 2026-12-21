@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { buildLogoutUrl, logAuthError } from "@/auth/oidc";
@@ -17,8 +18,9 @@ export async function POST(request) {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
-  const session = await readSession();
-  await clearSession();
+  const store = await cookies();
+  const session = await readSession(store);
+  await clearSession(store);
   try {
     return NextResponse.redirect(await buildLogoutUrl(session?.idToken), 303);
   } catch (error) {

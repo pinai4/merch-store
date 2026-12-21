@@ -1,13 +1,12 @@
 // @vitest-environment node
 import { base64url, EncryptJWT } from "jose";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { createCookieJar } from "./cookie-jar.fixture";
 import { encrypt } from "./encrypted-cookie";
 import { clearSession, readSession, writeSession } from "./session-store";
 
 let store = createCookieJar();
-vi.mock("next/headers", () => ({ cookies: async () => store }));
 
 beforeEach(() => {
   store = createCookieJar();
@@ -119,15 +118,15 @@ const long = (/** @type {number} */ length) => "x".repeat(length);
 describe("session store", () => {
   it("returns the session it wrote, from one cookie when it fits", async () => {
     const written = session();
-    await writeSession(written);
+    await writeSession(written, store);
 
     expect([...store.jar.keys()]).toEqual(["merch_session.0"]);
-    expect(await readSession()).toEqual(written);
+    expect(await readSession(store)).toEqual(written);
   });
 
   it("sets httpOnly, SameSite=Lax cookies that end with the refresh token", async () => {
     const written = session();
-    await writeSession(written);
+    await writeSession(written, store);
 
     expect(store.jar.get("merch_session.0")?.options).toEqual({
       httpOnly: true,
@@ -138,7 +137,7 @@ describe("session store", () => {
   });
 
   it("does not store a readable token", async () => {
-    await writeSession(session({ accessToken: "secret-access-token" }));
+    await writeSession(session({ accessToken: "secret-access-token" }), store);
 
     const value = store.jar.get("merch_session.0")?.value ?? "";
     const decoded = value
@@ -150,7 +149,7 @@ describe("session store", () => {
 
   it("keeps every cookie under 4 KB, at most three, with realistic Keycloak tokens", async () => {
     const written = realisticSession();
-    await writeSession(written);
+    await writeSession(written, store);
 
     expect(store.jar.size).toBeGreaterThan(1);
     expect(store.jar.size).toBeLessThanOrEqual(3);
@@ -159,48 +158,48 @@ describe("session store", () => {
       const header = `${name}=${value}; Path=/; Expires=${expires}; Secure; HttpOnly; SameSite=lax`;
       expect(header.length).toBeLessThan(4096);
     }
-    expect(await readSession()).toEqual(written);
+    expect(await readSession(store)).toEqual(written);
   });
 
   it("removes the cookies left over from a longer session", async () => {
-    await writeSession(session({ accessToken: long(6000) }));
+    await writeSession(session({ accessToken: long(6000) }), store);
     expect(store.jar.size).toBe(3);
 
     const shorter = session();
-    await writeSession(shorter);
+    await writeSession(shorter, store);
 
     expect([...store.jar.keys()]).toEqual(["merch_session.0"]);
-    expect(await readSession()).toEqual(shorter);
+    expect(await readSession(store)).toEqual(shorter);
   });
 
   it("refuses a session over the limit and writes nothing", async () => {
     await expect(
-      writeSession(session({ accessToken: long(12000) })),
+      writeSession(session({ accessToken: long(12000) }), store),
     ).rejects.toThrow("more than the limit of 3");
     expect(store.jar.size).toBe(0);
   });
 
   it("removes every cookie of the session", async () => {
-    await writeSession(session({ accessToken: long(6000) }));
-    await clearSession();
+    await writeSession(session({ accessToken: long(6000) }), store);
+    await clearSession(store);
 
     expect(store.jar.size).toBe(0);
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 });
 
 describe("readSession treats as no session", () => {
   it("no cookie", async () => {
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 
   it.each(["garbage", "a.b.c.d.e"])("the value %j", async (value) => {
     store.set("merch_session.0", value);
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 
   it("a changed cookie", async () => {
-    await writeSession(session());
+    await writeSession(session(), store);
     const value = store.jar.get("merch_session.0")?.value ?? "";
     // A character of the ciphertext, not the last one, whose low bits are unused.
     const at = value.length - 40;
@@ -209,24 +208,24 @@ describe("readSession treats as no session", () => {
       "merch_session.0",
       value.slice(0, at) + changed + value.slice(at + 1),
     );
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 
   it.each(["merch_session.0", "merch_session.1", "merch_session.2"])(
     "a session without its part %s",
     async (name) => {
-      await writeSession(session({ accessToken: long(6000) }));
+      await writeSession(session({ accessToken: long(6000) }), store);
       store.delete(name);
-      expect(await readSession()).toBeUndefined();
+      expect(await readSession(store)).toBeUndefined();
     },
   );
 
   it("parts of two sessions", async () => {
-    await writeSession(session({ accessToken: long(6000) }));
+    await writeSession(session({ accessToken: long(6000) }), store);
     const foreign = store.jar.get("merch_session.1")?.value ?? "";
-    await writeSession(session({ accessToken: long(6000) }));
+    await writeSession(session({ accessToken: long(6000) }), store);
     store.set("merch_session.1", foreign);
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 
   it("a cookie encrypted with another key", async () => {
@@ -236,12 +235,12 @@ describe("readSession treats as no session", () => {
       .setExpirationTime("1h")
       .encrypt(new Uint8Array(32));
     store.set("merch_session.0", value);
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 
   it("an expired session", async () => {
-    await writeSession(session({ refreshTokenExpiresAt: now() - 1 }));
-    expect(await readSession()).toBeUndefined();
+    await writeSession(session({ refreshTokenExpiresAt: now() - 1 }), store);
+    expect(await readSession(store)).toBeUndefined();
   });
 
   it("a cookie made for another purpose", async () => {
@@ -249,7 +248,7 @@ describe("readSession treats as no session", () => {
       "merch_session.0",
       await encrypt(session(), "login", now() + 600),
     );
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 
   it("a session of another shape", async () => {
@@ -257,6 +256,6 @@ describe("readSession treats as no session", () => {
       "merch_session.0",
       await encrypt({ user: "someone" }, "session", now() + 600),
     );
-    expect(await readSession()).toBeUndefined();
+    expect(await readSession(store)).toBeUndefined();
   });
 });
