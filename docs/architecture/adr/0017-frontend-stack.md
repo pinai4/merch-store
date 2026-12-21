@@ -1,6 +1,6 @@
 # 0017. Frontend stack: JavaScript ready for TypeScript, shadcn/ui, openid-client, generated API client
 
-Status: accepted. Amends [0008](0008-authentication-model.md).
+Status: accepted. Amends [0008](0008-authentication-model.md). Amended by [0018](0018-javascript-type-check-in-ci.md), [0019](0019-session-in-several-cookies.md).
 
 ## Context
 
