@@ -223,6 +223,9 @@ importers:
 
   marketplace:
     dependencies:
+      '@merch-store/api-client':
+        specifier: workspace:*
+        version: link:../packages/api-client
       '@merch-store/ui':
         specifier: workspace:*
         version: link:../packages/ui
