@@ -222,7 +222,9 @@ Rules:
 - One Keycloak realm `merch`, exported to JSON in the repository. Keycloak persists to a Postgres database in every environment; the export is the initial state, imported into an empty database (ADR 0013).
 - Clients: `marketplace`, `admin`, plus one confidential client per service for client-credentials calls.
 - Roles: `customer`, `admin`.
-- Web apps use Authorization Code + PKCE through `openid-client`; tokens are kept server-side in an encrypted (JWE) httpOnly cookie, read and written only by the `sessionStore` module, without the `id_token`. The Next.js server refreshes the access token before it expires (ADR 0017).
+- Web apps use Authorization Code + PKCE through `openid-client`; the access, refresh and ID tokens are kept in an encrypted (JWE) httpOnly session, cut into at most three cookies and read and written only by the `sessionStore` module (ADR 0019). The Next.js server refreshes the access token before it expires (ADR 0017).
+- `state`, `nonce` and the PKCE verifier of a started login are kept in a separate encrypted cookie for 10 minutes, sent only to the callback.
+- Logout is a `POST` accepted only from the app's own origin. It removes the session cookies and sends the browser to the end-session endpoint of Keycloak with `id_token_hint`, so the Keycloak session ends without a confirmation page (ADR 0019).
 - Envoy rejects unauthenticated requests on protected routes; every service verifies signature and roles again using `platform` middleware.
 - Default deny on the API host: every route needs a valid access token with the audience `merch-api`, except the public routes, an explicit list in `deploy/envoy/envoy.yaml` (method and path). A new REST method is protected until it is added there. Envoy answers 401 for a missing or invalid token and 403 for a wrong audience, with a JSON `google.rpc.Status` body.
 - Signing keys are rotated in three steps, because Envoy fetches the keys again only when its cache expires (5 minutes), not on an unknown key id: publish the new key without signing with it, make it the active key after the cache time, keep the old key for verification until the tokens it signed have expired.
