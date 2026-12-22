@@ -14,7 +14,7 @@
   "paths": {
     "/v1/products": {
       "get": {
-        "description": "Products are ordered by the server. Pass the next_page_token of a\nresponse as page_token to get the next page. It fails with\nINVALID_ARGUMENT if page_token is not a token returned by this method for\nthe same request.",
+        "description": "Products are ordered by the server. A page is selected by its number in\npage, or by passing the next_page_token of a response as page_token. A\npage after the last one has no products and is not an error. It fails\nwith INVALID_ARGUMENT if page_size or page is negative, if page_token is\nnot a token returned by this method for the same request, or if both page\nand page_token are set.",
         "operationId": "CatalogService_ListProducts",
         "parameters": [
           {
@@ -27,11 +27,20 @@
             }
           },
           {
-            "description": "Opaque token from the next_page_token of a previous response. Empty for\nthe first page. All other request fields must match the request that\nreturned the token.",
+            "description": "Opaque token from the next_page_token of a previous response. Empty for\nthe first page. All other request fields must match the request that\nreturned the token. It cannot be combined with page.",
             "in": "query",
             "name": "pageToken",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Number of the page to return, starting at 1. If zero, the first page is\nreturned, unless page_token selects another one.",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
             }
           }
         ],
@@ -54,7 +63,7 @@
                 }
               }
             },
-            "description": "page_token is invalid (INVALID_ARGUMENT)."
+            "description": "page_size or page is negative, page_token is invalid, or both page and page_token are set (INVALID_ARGUMENT)."
           },
           "default": {
             "content": {
@@ -160,6 +169,11 @@
               "$ref": "#/components/schemas/Product"
             },
             "type": "array"
+          },
+          "totalSize": {
+            "description": "Total number of products on all pages. Not set if the page was selected\nby page_token.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
