@@ -22,3 +22,10 @@ lint:
 breaking:
   use:
     - FILE
+    # A field may be deleted only together with reserving its number and its
+    # name (ADR 0020). These two rules replace FIELD_NO_DELETE of FILE, which
+    # forbids every deletion.
+    - FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED
+    - FIELD_NO_DELETE_UNLESS_NAME_RESERVED
+  except:
+    - FIELD_NO_DELETE
