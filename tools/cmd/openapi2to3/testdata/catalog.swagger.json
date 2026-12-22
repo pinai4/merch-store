@@ -43,10 +43,11 @@
             "format": "int32"
           },
           {
-            "name": "pageToken",
+            "name": "page",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "integer",
+            "format": "int32"
           }
         ]
       }
@@ -89,8 +90,9 @@
             "$ref": "#/definitions/Product"
           }
         },
-        "nextPageToken": {
-          "type": "string"
+        "totalSize": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
