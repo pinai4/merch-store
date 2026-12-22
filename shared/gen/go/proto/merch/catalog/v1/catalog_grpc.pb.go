@@ -34,11 +34,8 @@ type CatalogServiceClient interface {
 	// ListProducts returns a page of products.
 	//
 	// Products are ordered by the server. A page is selected by its number in
-	// page, or by passing the next_page_token of a response as page_token. A
-	// page after the last one has no products and is not an error. It fails
-	// with INVALID_ARGUMENT if page_size or page is negative, if page_token is
-	// not a token returned by this method for the same request, or if both page
-	// and page_token are set.
+	// page. A page after the last one has no products and is not an error. It
+	// fails with INVALID_ARGUMENT if page_size or page is negative.
 	ListProducts(ctx context.Context, in *ListProductsRequest, opts ...grpc.CallOption) (*ListProductsResponse, error)
 	// GetProduct returns one product with all its variants.
 	//
@@ -85,11 +82,8 @@ type CatalogServiceServer interface {
 	// ListProducts returns a page of products.
 	//
 	// Products are ordered by the server. A page is selected by its number in
-	// page, or by passing the next_page_token of a response as page_token. A
-	// page after the last one has no products and is not an error. It fails
-	// with INVALID_ARGUMENT if page_size or page is negative, if page_token is
-	// not a token returned by this method for the same request, or if both page
-	// and page_token are set.
+	// page. A page after the last one has no products and is not an error. It
+	// fails with INVALID_ARGUMENT if page_size or page is negative.
 	ListProducts(context.Context, *ListProductsRequest) (*ListProductsResponse, error)
 	// GetProduct returns one product with all its variants.
 	//

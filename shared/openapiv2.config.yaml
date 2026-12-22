@@ -47,9 +47,7 @@ openapiOptions:
       option:
         responses:
           "400":
-            description: >-
-              page_size or page is negative, page_token is invalid, or both
-              page and page_token are set (INVALID_ARGUMENT).
+            description: page_size or page is negative (INVALID_ARGUMENT).
             schema:
               jsonSchema:
                 ref: .google.rpc.Status

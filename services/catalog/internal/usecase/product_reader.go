@@ -11,9 +11,6 @@ type ProductReader interface {
 	// CountProducts returns the number of products that have at least one
 	// variant.
 	CountProducts(ctx context.Context) (int, error)
-	// ListProductsAfter returns the products as ListProducts does, but starts
-	// after the product with id afterID.
-	ListProductsAfter(ctx context.Context, afterID string, limit int) ([]ProductView, error)
 	// GetProduct returns the product with the given id and its variants
 	// ordered by SKU. It returns ErrNotFound when no product has the id or the
 	// product has no variant, as ListProducts does not return such a product.

@@ -37,47 +37,7 @@ const listProducts = `
 
 // ListProducts implements usecase.ProductReader.
 func (r *ProductReader) ListProducts(ctx context.Context, offset, limit int) ([]usecase.ProductView, error) {
-	return r.selectProducts(ctx, listProducts, offset, limit)
-}
-
-// countProducts counts the products that listProducts selects from.
-const countProducts = `
-	SELECT count(*)
-	FROM products
-	WHERE EXISTS (SELECT FROM variants v WHERE v.product_id = products.id)`
-
-// CountProducts implements usecase.ProductReader.
-func (r *ProductReader) CountProducts(ctx context.Context) (int, error) {
-	var n int
-	if err := r.pool.QueryRow(ctx, countProducts).Scan(&n); err != nil {
-		return 0, fmt.Errorf("select product count: %w", err)
-	}
-	return n, nil
-}
-
-// listProductsAfter is listProducts for the page after the product with id $1.
-const listProductsAfter = `
-	SELECT p.id::text, p.title, p.description, v.sku, v.attributes, v.price_cents
-	FROM (
-		SELECT id, title, description
-		FROM products
-		WHERE id > $1::uuid
-		  AND EXISTS (SELECT FROM variants v WHERE v.product_id = products.id)
-		ORDER BY id
-		LIMIT $2
-	) p
-	JOIN variants v ON v.product_id = p.id
-	ORDER BY p.id, v.sku`
-
-// ListProductsAfter implements usecase.ProductReader.
-func (r *ProductReader) ListProductsAfter(ctx context.Context, afterID string, limit int) ([]usecase.ProductView, error) {
-	return r.selectProducts(ctx, listProductsAfter, afterID, limit)
-}
-
-// selectProducts runs a query that returns one row per variant, the rows of a
-// product one after another, and returns the products with their variants.
-func (r *ProductReader) selectProducts(ctx context.Context, query string, args ...any) ([]usecase.ProductView, error) {
-	rows, err := r.pool.Query(ctx, query, args...)
+	rows, err := r.pool.Query(ctx, listProducts, offset, limit)
 	if err != nil {
 		return nil, fmt.Errorf("select products: %w", err)
 	}
@@ -102,6 +62,21 @@ func (r *ProductReader) selectProducts(ctx context.Context, query string, args .
 		return nil, fmt.Errorf("select products: %w", err)
 	}
 	return products, nil
+}
+
+// countProducts counts the products that listProducts selects from.
+const countProducts = `
+	SELECT count(*)
+	FROM products
+	WHERE EXISTS (SELECT FROM variants v WHERE v.product_id = products.id)`
+
+// CountProducts implements usecase.ProductReader.
+func (r *ProductReader) CountProducts(ctx context.Context) (int, error) {
+	var n int
+	if err := r.pool.QueryRow(ctx, countProducts).Scan(&n); err != nil {
+		return 0, fmt.Errorf("select product count: %w", err)
+	}
+	return n, nil
 }
 
 // getProduct selects the product with id $1 with its variants, one row per

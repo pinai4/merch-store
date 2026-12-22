@@ -32,10 +32,6 @@ func (s stubReader) CountProducts(context.Context) (int, error) {
 	return len(s.products), s.err
 }
 
-func (s stubReader) ListProductsAfter(context.Context, string, int) ([]usecase.ProductView, error) {
-	return s.products, s.err
-}
-
 func (s stubReader) GetProduct(context.Context, string) (usecase.ProductView, error) {
 	if s.err != nil {
 		return usecase.ProductView{}, s.err
@@ -99,13 +95,6 @@ func TestCatalogServer_ListProductsErrors(t *testing.T) {
 		wantMessage string
 		wantLogged  string
 	}{
-		{
-			name:        "a malformed page token",
-			req:         &catalogv1.ListProductsRequest{PageToken: "not a token"},
-			wantCode:    codes.InvalidArgument,
-			wantMessage: "invalid argument: page token is malformed",
-			wantLogged:  "page token is malformed",
-		},
 		{
 			name:        "a negative page size",
 			req:         &catalogv1.ListProductsRequest{PageSize: -1},

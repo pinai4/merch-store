@@ -88,7 +88,7 @@ When `usecase` becomes hard to navigate, split it into `usecase/query` and `usec
 - A use case does not trust its caller. It checks the input it uses before acting on it, and the domain keeps its invariants in aggregates and value objects. Whichever adapter calls it, invalid input does not get past the use case.
 - A use case returns an error as soon as it finds a problem; it does not try to collect every problem first. Some checks need the database or another service, and gathering all of them would make the use case more complex with no gain for the business logic. Cheap checks done together, such as the format of several fields, may be reported in one error.
 - An inbound adapter checks the format of a request (required fields, length, range, pattern) before calling the use case. A form is the typical case: the client gets all field errors at once, as `InvalidArgument` with `google.rpc.BadRequest` field violations, and the use case is not called. These checks are for the client; the use case does not rely on them.
-- An endpoint whose client gains nothing from adapter checks has none and relies on the use case. `ListProducts` is one: the page size comes from the client's code and the page token from the server.
+- An endpoint whose client gains nothing from adapter checks has none and relies on the use case. `ListProducts` is one: the page size comes from the client's code, and the marketplace turns the page number of its URL into a valid one before the call.
 
 ## Errors
 

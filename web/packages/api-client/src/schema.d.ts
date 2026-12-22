@@ -14,11 +14,8 @@ export interface paths {
         /**
          * ListProducts returns a page of products.
          * @description Products are ordered by the server. A page is selected by its number in
-         *     page, or by passing the next_page_token of a response as page_token. A
-         *     page after the last one has no products and is not an error. It fails
-         *     with INVALID_ARGUMENT if page_size or page is negative, if page_token is
-         *     not a token returned by this method for the same request, or if both page
-         *     and page_token are set.
+         *     page. A page after the last one has no products and is not an error. It
+         *     fails with INVALID_ARGUMENT if page_size or page is negative.
          */
         get: operations["CatalogService_ListProducts"];
         put?: never;
@@ -64,17 +61,11 @@ export interface components {
         };
         /** @description ListProductsResponse is one page of products. */
         ListProductsResponse: {
-            /**
-             * @description Token for the next page, passed as page_token. Empty if this is the last
-             *     page.
-             */
-            nextPageToken?: string;
             /** @description Products of this page. */
             products?: components["schemas"]["Product"][];
             /**
              * Format: int32
-             * @description Total number of products on all pages. Not set if the page was selected
-             *     by page_token.
+             * @description Total number of products on all pages.
              */
             totalSize?: number;
         };
@@ -168,14 +159,8 @@ export interface operations {
                  */
                 pageSize?: number;
                 /**
-                 * @description Opaque token from the next_page_token of a previous response. Empty for
-                 *     the first page. All other request fields must match the request that
-                 *     returned the token. It cannot be combined with page.
-                 */
-                pageToken?: string;
-                /**
                  * @description Number of the page to return, starting at 1. If zero, the first page is
-                 *     returned, unless page_token selects another one.
+                 *     returned.
                  */
                 page?: number;
             };
@@ -194,7 +179,7 @@ export interface operations {
                     "application/json": components["schemas"]["ListProductsResponse"];
                 };
             };
-            /** @description page_size or page is negative, page_token is invalid, or both page and page_token are set (INVALID_ARGUMENT). */
+            /** @description page_size or page is negative (INVALID_ARGUMENT). */
             400: {
                 headers: {
                     [name: string]: unknown;

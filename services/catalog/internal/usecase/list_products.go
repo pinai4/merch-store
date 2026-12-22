@@ -23,19 +23,13 @@ type ListProductsQuery struct {
 	// Page is the number of the page, starting at 1. Zero means the first
 	// page.
 	Page int
-	// PageToken is the NextPageToken of a previous result. It selects the
-	// page instead of Page; the two cannot be combined.
-	PageToken string
 }
 
 // ListProductsResult is one page of products.
 type ListProductsResult struct {
 	Products []ProductView
-	// TotalSize is the number of products on all pages. It is not set for a
-	// query by PageToken.
+	// TotalSize is the number of products on all pages.
 	TotalSize int
-	// NextPageToken selects the next page; it is empty on the last page.
-	NextPageToken string
 }
 
 // ListProductsHandler returns the products page by page, in a stable order.
@@ -50,8 +44,7 @@ func NewListProductsHandler(products ProductReader) *ListProductsHandler {
 
 // Handle returns the page of products that q selects; a page after the last
 // one has no products. It fails with ErrInvalidArgument when the page size or
-// the page number is negative, when the page token was not returned by this
-// handler, or when q has both a page number and a page token.
+// the page number is negative.
 func (h *ListProductsHandler) Handle(ctx context.Context, q ListProductsQuery) (ListProductsResult, error) {
 	pageSize, err := pageSize(q.PageSize)
 	if err != nil {
@@ -59,12 +52,6 @@ func (h *ListProductsHandler) Handle(ctx context.Context, q ListProductsQuery) (
 	}
 	if q.Page < 0 {
 		return ListProductsResult{}, fmt.Errorf("%w: page must not be negative, got %d", ErrInvalidArgument, q.Page)
-	}
-	if q.PageToken != "" {
-		if q.Page != 0 {
-			return ListProductsResult{}, fmt.Errorf("%w: page and page token must not be used together", ErrInvalidArgument)
-		}
-		return h.listByToken(ctx, q.PageToken, pageSize)
 	}
 
 	total, err := h.products.CountProducts(ctx)
@@ -77,16 +64,11 @@ func (h *ListProductsHandler) Handle(ctx context.Context, q ListProductsQuery) (
 	if skip > total/pageSize || skip*pageSize >= total {
 		return ListProductsResult{TotalSize: total}, nil
 	}
-	offset := skip * pageSize
-	products, err := h.products.ListProducts(ctx, offset, pageSize)
+	products, err := h.products.ListProducts(ctx, skip*pageSize, pageSize)
 	if err != nil {
 		return ListProductsResult{}, fmt.Errorf("list products: %w", err)
 	}
-	return ListProductsResult{
-		Products:      products,
-		TotalSize:     total,
-		NextPageToken: nextPageToken(products, offset, total),
-	}, nil
+	return ListProductsResult{Products: products, TotalSize: total}, nil
 }
 
 // pageSize returns the number of products to return for the requested size.
