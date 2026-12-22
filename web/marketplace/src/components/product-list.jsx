@@ -2,42 +2,36 @@ import Link from "next/link";
 
 import { Button } from "@merch-store/ui/components/button";
 
+import { pageHref } from "@/catalog/page-number";
+
+import { Pager } from "./pager";
 import { ProductCard } from "./product-card";
 
 /**
- * Path of the home page that shows the page of products with the token.
- *
- * @param {string | undefined} pageToken `undefined` for the first page.
- * @returns {string}
- */
-function pageHref(pageToken) {
-  return pageToken === undefined
-    ? "/"
-    : `/?${new URLSearchParams({ pageToken })}`;
-}
-
-/**
- * One page of the product listing with the link to the next page, or the
- * message for an empty or failed listing.
+ * One page of the product listing with the pager, or the message for an empty
+ * or failed listing or a page that does not exist.
  *
  * @param {{
  *   page: import("@/catalog/list-products").ProductPage,
- *   pageToken?: string,
- * }} props `pageToken` is the token `page` was requested with.
+ *   pageNumber: number,
+ * }} props `pageNumber` is the number `page` was requested with.
  */
-export function ProductList({ page, pageToken }) {
+export function ProductList({ page, pageNumber }) {
   if (page.status === "unavailable") {
     return (
       <div className="flex flex-col items-start gap-4">
         <p>Products are unavailable right now. Please try again later.</p>
         <Button asChild>
           {/* Not a Link: a full page load always asks the catalog again. */}
-          <a href={pageHref(pageToken)}>Try again</a>
+          <a href={pageHref(pageNumber)}>Try again</a>
         </Button>
       </div>
     );
   }
-  if (page.status === "invalid-page-token") {
+  if (page.pageCount === 0) {
+    return <p>There are no products to show.</p>;
+  }
+  if (page.products.length === 0) {
     return (
       <div className="flex flex-col items-start gap-4">
         <p>This page of products does not exist.</p>
@@ -48,23 +42,15 @@ export function ProductList({ page, pageToken }) {
     );
   }
   return (
-    <div className="flex flex-col items-start gap-6">
-      {page.products.length === 0 ? (
-        <p>There are no products to show.</p>
-      ) : (
-        <ul className="grid w-full grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {page.products.map((product) => (
-            <li key={product.id}>
-              <ProductCard product={product} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {page.nextPageToken === undefined ? null : (
-        <Button asChild variant="outline">
-          <Link href={pageHref(page.nextPageToken)}>Next page</Link>
-        </Button>
-      )}
+    <div className="flex flex-col gap-6">
+      <ul className="grid w-full grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+        {page.products.map((product) => (
+          <li key={product.id}>
+            <ProductCard product={product} />
+          </li>
+        ))}
+      </ul>
+      <Pager pageNumber={pageNumber} pageCount={page.pageCount} />
     </div>
   );
 }
