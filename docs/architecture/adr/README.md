@@ -23,3 +23,4 @@ Each record is short: context, decision, consequences. New decisions get the nex
 | [0017](0017-frontend-stack.md) | Frontend stack: JavaScript ready for TypeScript, shadcn/ui, openid-client, generated API client (amends 0008) |
 | [0018](0018-javascript-type-check-in-ci.md) | The JavaScript type check runs in `task check` and CI (amends 0017) |
 | [0019](0019-session-in-several-cookies.md) | The web session keeps the ID token and may span several cookies (amends 0017) |
+| [0020](0020-page-numbers-for-browsable-lists.md) | Lists that people browse use page numbers and a total; a proto field is deleted only with its number and name reserved |

@@ -181,6 +181,7 @@ Admin functionality is exposed by each owning service as a separate gRPC service
 
 - Envoy is the single entry point. It routes by host: API, marketplace, admin, Keycloak.
 - REST/JSON requests are transcoded to gRPC using HTTP annotations in the proto files. Proto is the single source of truth for contracts.
+- Lists that people browse are paged by number: the request has `page` (starting at 1) and `page_size`, the response `total_size` (ADR 0020).
 - Envoy validates Keycloak JWTs on protected routes and forwards the token downstream.
 - Two endpoints are plain HTTP and described by hand-written OpenAPI: the Stripe webhook (`payments`) and the SSE stream (`notifications`).
 - Envoy uses a static configuration (ConfigMap); no xDS control plane.
