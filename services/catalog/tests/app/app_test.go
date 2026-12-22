@@ -59,7 +59,7 @@ func TestApp(t *testing.T) {
 		resp, err := catalog.ListProducts(t.Context(), &catalogv1.ListProductsRequest{})
 		require.NoError(t, err)
 		assert.Empty(t, resp.GetProducts())
-		assert.Empty(t, resp.GetNextPageToken())
+		assert.Zero(t, resp.GetTotalSize())
 
 		_, err = catalog.GetProduct(t.Context(), &catalogv1.GetProductRequest{Id: "01980a5c-1c00-7000-8000-000000000001"})
 		assert.Equal(t, codes.NotFound, status.Code(err))
@@ -72,10 +72,10 @@ func TestApp(t *testing.T) {
 		assert.Equal(t, codes.InvalidArgument, status.Code(err))
 	})
 
-	t.Run("a malformed page token is InvalidArgument", func(t *testing.T) {
+	t.Run("a negative page is InvalidArgument", func(t *testing.T) {
 		catalog := catalogv1.NewCatalogServiceClient(conn)
 
-		_, err := catalog.ListProducts(t.Context(), &catalogv1.ListProductsRequest{PageToken: "not a token"})
+		_, err := catalog.ListProducts(t.Context(), &catalogv1.ListProductsRequest{Page: -1})
 		assert.Equal(t, codes.InvalidArgument, status.Code(err))
 	})
 

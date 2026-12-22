@@ -18,10 +18,9 @@ type fakeReader struct {
 }
 
 type readerCall struct {
-	offset  int
-	afterID string
-	limit   int
-	id      string
+	offset int
+	limit  int
+	id     string
 }
 
 func (f *fakeReader) ListProducts(_ context.Context, offset, limit int) ([]usecase.ProductView, error) {
@@ -37,19 +36,6 @@ func (f *fakeReader) ListProducts(_ context.Context, offset, limit int) ([]useca
 // CountProducts is not recorded in calls.
 func (f *fakeReader) CountProducts(context.Context) (int, error) {
 	return len(f.products), f.countErr
-}
-
-func (f *fakeReader) ListProductsAfter(_ context.Context, afterID string, limit int) ([]usecase.ProductView, error) {
-	f.calls = append(f.calls, readerCall{afterID: afterID, limit: limit})
-	if f.err != nil {
-		return nil, f.err
-	}
-	start := slices.IndexFunc(f.products, func(p usecase.ProductView) bool { return p.ID > afterID })
-	if start < 0 {
-		return nil, nil
-	}
-	end := min(start+limit, len(f.products))
-	return f.products[start:end], nil
 }
 
 func (f *fakeReader) GetProduct(_ context.Context, id string) (usecase.ProductView, error) {

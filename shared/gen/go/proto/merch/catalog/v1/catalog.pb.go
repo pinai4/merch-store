@@ -29,12 +29,8 @@ type ListProductsRequest struct {
 	// default page size; larger values are reduced to the server's maximum.
 	// The server may return fewer products than requested.
 	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// Opaque token from the next_page_token of a previous response. Empty for
-	// the first page. All other request fields must match the request that
-	// returned the token. It cannot be combined with page.
-	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Number of the page to return, starting at 1. If zero, the first page is
-	// returned, unless page_token selects another one.
+	// returned.
 	Page          int32 `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -77,13 +73,6 @@ func (x *ListProductsRequest) GetPageSize() int32 {
 	return 0
 }
 
-func (x *ListProductsRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
 func (x *ListProductsRequest) GetPage() int32 {
 	if x != nil {
 		return x.Page
@@ -96,11 +85,7 @@ type ListProductsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Products of this page.
 	Products []*Product `protobuf:"bytes,1,rep,name=products,proto3" json:"products,omitempty"`
-	// Token for the next page, passed as page_token. Empty if this is the last
-	// page.
-	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	// Total number of products on all pages. Not set if the page was selected
-	// by page_token.
+	// Total number of products on all pages.
 	TotalSize     int32 `protobuf:"varint,3,opt,name=total_size,json=totalSize,proto3" json:"total_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -141,13 +126,6 @@ func (x *ListProductsResponse) GetProducts() []*Product {
 		return x.Products
 	}
 	return nil
-}
-
-func (x *ListProductsResponse) GetNextPageToken() string {
-	if x != nil {
-		return x.NextPageToken
-	}
-	return ""
 }
 
 func (x *ListProductsResponse) GetTotalSize() int32 {
@@ -397,17 +375,15 @@ var File_merch_catalog_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_merch_catalog_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x1emerch/catalog/v1/catalog.proto\x12\x10merch.catalog.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\"e\n" +
+	"\x1emerch/catalog/v1/catalog.proto\x12\x10merch.catalog.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\"X\n" +
 	"\x13ListProductsRequest\x12\x1b\n" +
-	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
-	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\x05R\x04page\"\x94\x01\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04pageJ\x04\b\x02\x10\x03R\n" +
+	"page_token\"\x83\x01\n" +
 	"\x14ListProductsResponse\x125\n" +
-	"\bproducts\x18\x01 \x03(\v2\x19.merch.catalog.v1.ProductR\bproducts\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1d\n" +
+	"\bproducts\x18\x01 \x03(\v2\x19.merch.catalog.v1.ProductR\bproducts\x12\x1d\n" +
 	"\n" +
-	"total_size\x18\x03 \x01(\x05R\ttotalSize\")\n" +
+	"total_size\x18\x03 \x01(\x05R\ttotalSizeJ\x04\b\x02\x10\x03R\x0fnext_page_token\")\n" +
 	"\x11GetProductRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\xe2A\x01\x02R\x02id\"I\n" +
 	"\x12GetProductResponse\x123\n" +

@@ -14,7 +14,7 @@
   "paths": {
     "/v1/products": {
       "get": {
-        "description": "Products are ordered by the server. A page is selected by its number in\npage, or by passing the next_page_token of a response as page_token. A\npage after the last one has no products and is not an error. It fails\nwith INVALID_ARGUMENT if page_size or page is negative, if page_token is\nnot a token returned by this method for the same request, or if both page\nand page_token are set.",
+        "description": "Products are ordered by the server. A page is selected by its number in\npage. A page after the last one has no products and is not an error. It\nfails with INVALID_ARGUMENT if page_size or page is negative.",
         "operationId": "CatalogService_ListProducts",
         "parameters": [
           {
@@ -27,15 +27,7 @@
             }
           },
           {
-            "description": "Opaque token from the next_page_token of a previous response. Empty for\nthe first page. All other request fields must match the request that\nreturned the token. It cannot be combined with page.",
-            "in": "query",
-            "name": "pageToken",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Number of the page to return, starting at 1. If zero, the first page is\nreturned, unless page_token selects another one.",
+            "description": "Number of the page to return, starting at 1. If zero, the first page is\nreturned.",
             "in": "query",
             "name": "page",
             "schema": {
@@ -63,7 +55,7 @@
                 }
               }
             },
-            "description": "page_size or page is negative, page_token is invalid, or both page and page_token are set (INVALID_ARGUMENT)."
+            "description": "page_size or page is negative (INVALID_ARGUMENT)."
           },
           "default": {
             "content": {
@@ -159,10 +151,6 @@
       "ListProductsResponse": {
         "description": "ListProductsResponse is one page of products.",
         "properties": {
-          "nextPageToken": {
-            "description": "Token for the next page, passed as page_token. Empty if this is the last\npage.",
-            "type": "string"
-          },
           "products": {
             "description": "Products of this page.",
             "items": {
@@ -171,7 +159,7 @@
             "type": "array"
           },
           "totalSize": {
-            "description": "Total number of products on all pages. Not set if the page was selected\nby page_token.",
+            "description": "Total number of products on all pages.",
             "format": "int32",
             "type": "integer"
           }

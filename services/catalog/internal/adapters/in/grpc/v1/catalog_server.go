@@ -25,9 +25,8 @@ func NewCatalogServer(listProducts *usecase.ListProductsHandler, getProduct *use
 // ListProducts returns a page of products.
 func (s *CatalogServer) ListProducts(ctx context.Context, req *catalogv1.ListProductsRequest) (*catalogv1.ListProductsResponse, error) {
 	res, err := s.listProducts.Handle(ctx, usecase.ListProductsQuery{
-		PageSize:  int(req.GetPageSize()),
-		Page:      int(req.GetPage()),
-		PageToken: req.GetPageToken(),
+		PageSize: int(req.GetPageSize()),
+		Page:     int(req.GetPage()),
 	})
 	if err != nil {
 		return nil, toStatus(err)
@@ -38,9 +37,8 @@ func (s *CatalogServer) ListProducts(ctx context.Context, req *catalogv1.ListPro
 		products[i] = toProduct(p)
 	}
 	return &catalogv1.ListProductsResponse{
-		Products:      products,
-		NextPageToken: res.NextPageToken,
-		TotalSize:     int32(res.TotalSize), //nolint:gosec // G115: the number of products fits in int32
+		Products:  products,
+		TotalSize: int32(res.TotalSize), //nolint:gosec // G115: the number of products fits in int32
 	}, nil
 }
 
