@@ -5,10 +5,15 @@ import "context"
 // ProductReader reads products for the queries of the catalog.
 type ProductReader interface {
 	// ListProducts returns up to limit products that have at least one
-	// variant, ordered by id, with ids greater than afterID; an empty afterID
-	// starts at the first product. Each product has its variants ordered by
-	// SKU.
-	ListProducts(ctx context.Context, afterID string, limit int) ([]ProductView, error)
+	// variant, ordered by id, without the first offset ones. Each product has
+	// its variants ordered by SKU.
+	ListProducts(ctx context.Context, offset, limit int) ([]ProductView, error)
+	// CountProducts returns the number of products that have at least one
+	// variant.
+	CountProducts(ctx context.Context) (int, error)
+	// ListProductsAfter returns the products as ListProducts does, but starts
+	// after the product with id afterID.
+	ListProductsAfter(ctx context.Context, afterID string, limit int) ([]ProductView, error)
 	// GetProduct returns the product with the given id and its variants
 	// ordered by SKU. It returns ErrNotFound when no product has the id or the
 	// product has no variant, as ListProducts does not return such a product.

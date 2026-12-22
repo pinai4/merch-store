@@ -8,31 +8,45 @@ import (
 	"github.com/pinai4/merch-store/services/catalog/internal/usecase"
 )
 
-// fakeReader serves products from memory, ordered by id, and records the
-// calls.
+// fakeReader serves products from memory, ordered by id, and records the calls
+// that read products.
 type fakeReader struct {
 	products []usecase.ProductView
 	err      error
+	countErr error
 	calls    []readerCall
 }
 
 type readerCall struct {
+	offset  int
 	afterID string
 	limit   int
 	id      string
 }
 
-func (f *fakeReader) ListProducts(_ context.Context, afterID string, limit int) ([]usecase.ProductView, error) {
+func (f *fakeReader) ListProducts(_ context.Context, offset, limit int) ([]usecase.ProductView, error) {
+	f.calls = append(f.calls, readerCall{offset: offset, limit: limit})
+	if f.err != nil {
+		return nil, f.err
+	}
+	start := min(offset, len(f.products))
+	end := min(start+limit, len(f.products))
+	return f.products[start:end], nil
+}
+
+// CountProducts is not recorded in calls.
+func (f *fakeReader) CountProducts(context.Context) (int, error) {
+	return len(f.products), f.countErr
+}
+
+func (f *fakeReader) ListProductsAfter(_ context.Context, afterID string, limit int) ([]usecase.ProductView, error) {
 	f.calls = append(f.calls, readerCall{afterID: afterID, limit: limit})
 	if f.err != nil {
 		return nil, f.err
 	}
-	start := 0
-	if afterID != "" {
-		start = slices.IndexFunc(f.products, func(p usecase.ProductView) bool { return p.ID > afterID })
-		if start < 0 {
-			return nil, nil
-		}
+	start := slices.IndexFunc(f.products, func(p usecase.ProductView) bool { return p.ID > afterID })
+	if start < 0 {
+		return nil, nil
 	}
 	end := min(start+limit, len(f.products))
 	return f.products[start:end], nil
