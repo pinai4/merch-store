@@ -65,16 +65,61 @@ var product5 = usecase.ProductView{
 	},
 }
 
+// listedIDs returns the ids of the products that the reader lists, in order.
+func listedIDs() []string {
+	ids := make([]string, productsWithVariants)
+	for i := range ids {
+		ids[i] = productID(i + 1)
+	}
+	return ids
+}
+
 func TestProductReader_ListProducts(t *testing.T) {
+	reader := newReader(t)
+
+	t.Run("the pages have every product with a variant exactly once", func(t *testing.T) {
+		const pageSize = 2
+		total, err := reader.CountProducts(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, productsWithVariants, total, "without the product that has no variant")
+
+		var got []string
+		for offset := 0; offset < total; offset += pageSize {
+			page, err := reader.ListProducts(t.Context(), offset, pageSize)
+			require.NoError(t, err)
+			require.Len(t, page, min(pageSize, total-offset), "the limit counts products, not variants")
+			for _, p := range page {
+				got = append(got, p.ID)
+			}
+		}
+
+		assert.Equal(t, listedIDs(), got, "in id order, without the product that has no variant")
+	})
+
+	t.Run("a product comes with its variants", func(t *testing.T) {
+		page, err := reader.ListProducts(t.Context(), 4, 1)
+		require.NoError(t, err)
+
+		assert.Equal(t, []usecase.ProductView{product5}, page)
+	})
+
+	t.Run("after the last product the page is empty", func(t *testing.T) {
+		page, err := reader.ListProducts(t.Context(), productsWithVariants, 10)
+		require.NoError(t, err)
+		assert.Empty(t, page)
+	})
+}
+
+func TestProductReader_ListProductsAfter(t *testing.T) {
 	reader := newReader(t)
 
 	t.Run("paging returns every product with a variant exactly once", func(t *testing.T) {
 		// The page size of the use case plus the extra product it asks for.
 		const pageSize = 2
 		var got []string
-		after := ""
+		after := "00000000-0000-0000-0000-000000000000" // lower than every id
 		for range productsWithVariants {
-			page, err := reader.ListProducts(t.Context(), after, pageSize+1)
+			page, err := reader.ListProductsAfter(t.Context(), after, pageSize+1)
 			require.NoError(t, err)
 			if len(page) > pageSize {
 				page = page[:pageSize]
@@ -88,22 +133,18 @@ func TestProductReader_ListProducts(t *testing.T) {
 			after = page[len(page)-1].ID
 		}
 
-		want := make([]string, productsWithVariants)
-		for i := range want {
-			want[i] = productID(i + 1)
-		}
-		assert.Equal(t, want, got, "in id order, without the product that has no variant")
+		assert.Equal(t, listedIDs(), got, "in id order, without the product that has no variant")
 	})
 
 	t.Run("a product comes with its variants", func(t *testing.T) {
-		page, err := reader.ListProducts(t.Context(), productID(4), 1)
+		page, err := reader.ListProductsAfter(t.Context(), productID(4), 1)
 		require.NoError(t, err)
 
 		assert.Equal(t, []usecase.ProductView{product5}, page)
 	})
 
 	t.Run("after the last product the page is empty", func(t *testing.T) {
-		page, err := reader.ListProducts(t.Context(), productID(productsWithVariants), 10)
+		page, err := reader.ListProductsAfter(t.Context(), productID(productsWithVariants), 10)
 		require.NoError(t, err)
 		assert.Empty(t, page)
 	})

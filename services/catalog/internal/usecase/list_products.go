@@ -1,10 +1,7 @@
 package usecase
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 )
 
@@ -23,14 +20,20 @@ type ListProductsQuery struct {
 	// PageSize is the maximum number of products to return. Zero means
 	// DefaultPageSize; a value above MaxPageSize is reduced to it.
 	PageSize int
-	// PageToken is the NextPageToken of a previous result, or empty for the
-	// first page.
+	// Page is the number of the page, starting at 1. Zero means the first
+	// page.
+	Page int
+	// PageToken is the NextPageToken of a previous result. It selects the
+	// page instead of Page; the two cannot be combined.
 	PageToken string
 }
 
 // ListProductsResult is one page of products.
 type ListProductsResult struct {
 	Products []ProductView
+	// TotalSize is the number of products on all pages. It is not set for a
+	// query by PageToken.
+	TotalSize int
 	// NextPageToken selects the next page; it is empty on the last page.
 	NextPageToken string
 }
@@ -45,31 +48,44 @@ func NewListProductsHandler(products ProductReader) *ListProductsHandler {
 	return &ListProductsHandler{products: products}
 }
 
-// Handle returns the page of products that q selects. It fails with
-// ErrInvalidArgument when the page size is negative or the page token was not
-// returned by this handler.
+// Handle returns the page of products that q selects; a page after the last
+// one has no products. It fails with ErrInvalidArgument when the page size or
+// the page number is negative, when the page token was not returned by this
+// handler, or when q has both a page number and a page token.
 func (h *ListProductsHandler) Handle(ctx context.Context, q ListProductsQuery) (ListProductsResult, error) {
 	pageSize, err := pageSize(q.PageSize)
 	if err != nil {
 		return ListProductsResult{}, err
 	}
-	afterID, err := decodePageToken(q.PageToken)
-	if err != nil {
-		return ListProductsResult{}, err
+	if q.Page < 0 {
+		return ListProductsResult{}, fmt.Errorf("%w: page must not be negative, got %d", ErrInvalidArgument, q.Page)
+	}
+	if q.PageToken != "" {
+		if q.Page != 0 {
+			return ListProductsResult{}, fmt.Errorf("%w: page and page token must not be used together", ErrInvalidArgument)
+		}
+		return h.listByToken(ctx, q.PageToken, pageSize)
 	}
 
-	// One product more than the page tells whether a next page exists.
-	products, err := h.products.ListProducts(ctx, afterID, pageSize+1)
+	total, err := h.products.CountProducts(ctx)
+	if err != nil {
+		return ListProductsResult{}, fmt.Errorf("count products: %w", err)
+	}
+	// Pages before the requested one. Comparing them with the total first
+	// keeps the offset within it, whatever page number the client sends.
+	skip := max(q.Page, 1) - 1
+	if skip > total/pageSize || skip*pageSize >= total {
+		return ListProductsResult{TotalSize: total}, nil
+	}
+	offset := skip * pageSize
+	products, err := h.products.ListProducts(ctx, offset, pageSize)
 	if err != nil {
 		return ListProductsResult{}, fmt.Errorf("list products: %w", err)
 	}
-	if len(products) <= pageSize {
-		return ListProductsResult{Products: products}, nil
-	}
-	products = products[:pageSize]
 	return ListProductsResult{
 		Products:      products,
-		NextPageToken: encodePageToken(products[len(products)-1].ID),
+		TotalSize:     total,
+		NextPageToken: nextPageToken(products, offset, total),
 	}, nil
 }
 
@@ -83,43 +99,4 @@ func pageSize(requested int) (int, error) {
 	default:
 		return min(requested, MaxPageSize), nil
 	}
-}
-
-// pageToken is the keyset cursor of ListProducts: the id of the last product
-// of the previous page. Clients see it only encoded, as an opaque string.
-type pageToken struct {
-	After string `json:"after"`
-}
-
-// encodePageToken returns the token of the page that starts after the product
-// with id afterID.
-func encodePageToken(afterID string) string {
-	// Marshalling a struct of one string field cannot fail.
-	b, _ := json.Marshal(pageToken{After: afterID})
-	return base64.RawURLEncoding.EncodeToString(b)
-}
-
-// decodePageToken returns the product id the page starts after, or an empty
-// string for an empty token, which selects the first page. A token that
-// encodePageToken did not return is ErrInvalidArgument.
-func decodePageToken(token string) (string, error) {
-	if token == "" {
-		return "", nil
-	}
-	errMalformed := fmt.Errorf("%w: page token is malformed", ErrInvalidArgument)
-
-	b, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil {
-		return "", errMalformed
-	}
-	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.DisallowUnknownFields()
-	var t pageToken
-	if err := dec.Decode(&t); err != nil || dec.More() {
-		return "", errMalformed
-	}
-	if !validProductID(t.After) {
-		return "", errMalformed
-	}
-	return t.After, nil
 }

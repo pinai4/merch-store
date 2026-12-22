@@ -24,7 +24,15 @@ type stubReader struct {
 	err      error
 }
 
-func (s stubReader) ListProducts(context.Context, string, int) ([]usecase.ProductView, error) {
+func (s stubReader) ListProducts(context.Context, int, int) ([]usecase.ProductView, error) {
+	return s.products, s.err
+}
+
+func (s stubReader) CountProducts(context.Context) (int, error) {
+	return len(s.products), s.err
+}
+
+func (s stubReader) ListProductsAfter(context.Context, string, int) ([]usecase.ProductView, error) {
 	return s.products, s.err
 }
 
@@ -70,8 +78,16 @@ func TestCatalogServer_ListProducts(t *testing.T) {
 	resp, err := srv.ListProducts(t.Context(), &catalogv1.ListProductsRequest{PageSize: 5})
 	require.NoError(t, err)
 
-	want := &catalogv1.ListProductsResponse{Products: []*catalogv1.Product{mugMessage}}
+	want := &catalogv1.ListProductsResponse{Products: []*catalogv1.Product{mugMessage}, TotalSize: 1}
 	assert.Truef(t, proto.Equal(want, resp), "got %v", resp)
+
+	t.Run("the page number is passed on", func(t *testing.T) {
+		resp, err := srv.ListProducts(t.Context(), &catalogv1.ListProductsRequest{PageSize: 5, Page: 2})
+		require.NoError(t, err)
+
+		want := &catalogv1.ListProductsResponse{TotalSize: 1}
+		assert.Truef(t, proto.Equal(want, resp), "got %v", resp)
+	})
 }
 
 func TestCatalogServer_ListProductsErrors(t *testing.T) {
@@ -98,12 +114,19 @@ func TestCatalogServer_ListProductsErrors(t *testing.T) {
 			wantLogged:  "page size must not be negative",
 		},
 		{
+			name:        "a negative page",
+			req:         &catalogv1.ListProductsRequest{Page: -1},
+			wantCode:    codes.InvalidArgument,
+			wantMessage: "invalid argument: page must not be negative, got -1",
+			wantLogged:  "page must not be negative",
+		},
+		{
 			name:        "a failure of the database",
 			reader:      stubReader{err: errors.New("password authentication failed for user catalog")},
 			req:         &catalogv1.ListProductsRequest{},
 			wantCode:    codes.Internal,
 			wantMessage: "internal error",
-			wantLogged:  "list products: password authentication failed for user catalog",
+			wantLogged:  "count products: password authentication failed for user catalog",
 		},
 	}
 	for _, tt := range tests {
