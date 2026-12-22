@@ -21,10 +21,8 @@ describe("HomePage", () => {
   });
 
   it("requests the page of products named in the URL", async () => {
-    render(
-      await HomePage({ searchParams: Promise.resolve({ pageToken: "abc" }) }),
-    );
+    render(await HomePage({ searchParams: Promise.resolve({ page: "2" }) }));
 
-    expect(listProducts).toHaveBeenLastCalledWith("abc");
+    expect(listProducts).toHaveBeenLastCalledWith(2);
   });
 });

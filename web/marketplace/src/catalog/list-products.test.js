@@ -33,61 +33,57 @@ function sentUrl() {
 }
 
 describe("fetchProductPage", () => {
-  it("reads the first page through the API host without a token", async () => {
+  it("reads a page by its number through the API host", async () => {
     const products = [{ id: "1", title: "Gopher Mug" }];
-    fetchMock.mockResolvedValue(
-      Response.json({ products, nextPageToken: "next" }),
-    );
+    fetchMock.mockResolvedValue(Response.json({ products, totalSize: 15 }));
 
-    await expect(fetchProductPage(undefined)).resolves.toEqual({
+    await expect(fetchProductPage(2)).resolves.toEqual({
       status: "ok",
       products,
-      nextPageToken: "next",
+      pageCount: 2,
     });
 
     const url = sentUrl();
     expect(url.origin).toBe("http://api.merch.localhost:8080");
     expect(url.pathname).toBe("/v1/products");
-    expect(url.searchParams.get("pageSize")).toBe("12");
-    expect(url.searchParams.has("pageToken")).toBe(false);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      pageSize: "12",
+      page: "2",
+    });
     expect(fetchMock.mock.calls[0][0].headers.has("Authorization")).toBe(false);
   });
 
-  it("sends the page token unchanged", async () => {
-    fetchMock.mockResolvedValue(Response.json({}));
+  it.each([
+    [1, 1],
+    [12, 1],
+    [13, 2],
+    [24, 2],
+    [25, 3],
+  ])("counts the pages of %i products as %i", async (totalSize, pageCount) => {
+    fetchMock.mockResolvedValue(Response.json({ totalSize }));
 
-    await fetchProductPage("a+b/c=&d");
-
-    expect(sentUrl().searchParams.get("pageToken")).toBe("a+b/c=&d");
+    await expect(fetchProductPage(1)).resolves.toMatchObject({ pageCount });
   });
 
-  it.each([{}, { products: [], nextPageToken: "" }])(
-    "returns an empty last page for %j",
+  it.each([{}, { products: [], totalSize: 0 }])(
+    "returns no products and no pages for %j",
     async (body) => {
       fetchMock.mockResolvedValue(Response.json(body));
 
-      await expect(fetchProductPage(undefined)).resolves.toEqual({
+      await expect(fetchProductPage(1)).resolves.toEqual({
         status: "ok",
         products: [],
-        nextPageToken: undefined,
+        pageCount: 0,
       });
     },
   );
-
-  it("reports a rejected page token", async () => {
-    fetchMock.mockResolvedValue(Response.json({ code: 3 }, { status: 400 }));
-
-    await expect(fetchProductPage("bad")).resolves.toEqual({
-      status: "invalid-page-token",
-    });
-  });
 
   it("reports the catalog as unavailable on the plain-text 503 of Envoy", async () => {
     fetchMock.mockResolvedValue(
       new Response("upstream connect error", { status: 503 }),
     );
 
-    await expect(fetchProductPage("token")).resolves.toEqual({
+    await expect(fetchProductPage(2)).resolves.toEqual({
       status: "unavailable",
     });
     expect(logMock).toHaveBeenCalledOnce();
@@ -96,7 +92,7 @@ describe("fetchProductPage", () => {
   it("reports the catalog as unavailable when Envoy cannot be reached", async () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
 
-    await expect(fetchProductPage(undefined)).resolves.toEqual({
+    await expect(fetchProductPage(1)).resolves.toEqual({
       status: "unavailable",
     });
     expect(logMock).toHaveBeenCalledOnce();

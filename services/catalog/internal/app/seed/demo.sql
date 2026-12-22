@@ -4,7 +4,7 @@
 -- run again. A changed row is not updated in a database that already has it.
 --
 -- There are more products than fit on one page of the marketplace home page
--- (12), so its link to the next page is shown.
+-- (12), so its pager is shown.
 
 INSERT INTO products (id, title, description, created_at) VALUES
     ('01980a5c-1c00-7000-8000-000000000001', 'Gopher T-shirt',      'Soft cotton T-shirt with a gopher print.',                       '2026-01-01 10:00:00+00'),

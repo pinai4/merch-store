@@ -13,10 +13,10 @@ const TIMEOUT_MS = 5000;
  */
 
 /**
- * Result of {@link listProducts}. `nextPageToken` is missing on the last page.
+ * Result of {@link listProducts}. `pageCount` is the number of pages of the
+ * whole listing; a page after the last one has no products.
  *
- * @typedef {{ status: "ok", products: Product[], nextPageToken?: string }
- *   | { status: "invalid-page-token" }
+ * @typedef {{ status: "ok", products: Product[], pageCount: number }
  *   | { status: "unavailable" }} ProductPage
  */
 
@@ -24,24 +24,21 @@ const TIMEOUT_MS = 5000;
  * Reads one page of products from the catalog. A failed request is a result,
  * not an exception, so the page can show it; the cause goes to the server log.
  *
- * @param {string | undefined} pageToken Token of a previous page; `undefined` for the first page.
+ * @param {number} pageNumber Number of the page, starting at 1.
  * @returns {Promise<ProductPage>}
  */
-export async function fetchProductPage(pageToken) {
+export async function fetchProductPage(pageNumber) {
   try {
     const { data, error, response } = await getApiClient().GET("/v1/products", {
-      params: { query: { pageSize: PAGE_SIZE, pageToken } },
+      params: { query: { pageSize: PAGE_SIZE, page: pageNumber } },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (response.ok) {
       return {
         status: "ok",
         products: data?.products ?? [],
-        nextPageToken: data?.nextPageToken || undefined,
+        pageCount: Math.ceil((data?.totalSize ?? 0) / PAGE_SIZE),
       };
-    }
-    if (response.status === 400 && pageToken !== undefined) {
-      return { status: "invalid-page-token" };
     }
     console.error(`ListProducts failed: HTTP ${response.status}`, error);
   } catch (error) {
@@ -50,5 +47,5 @@ export async function fetchProductPage(pageToken) {
   return { status: "unavailable" };
 }
 
-/** {@link fetchProductPage}, sent once per page render for the same token. */
+/** {@link fetchProductPage}, sent once per page render for the same page number. */
 export const listProducts = cache(fetchProductPage);

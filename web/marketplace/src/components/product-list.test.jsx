@@ -9,43 +9,73 @@ const products = [
 ];
 
 describe("ProductList", () => {
-  it("shows a card per product and links to the next page", () => {
+  it("shows a card per product and the pager", () => {
     render(
       <ProductList
-        page={{ status: "ok", products, nextPageToken: "a+b/c=" }}
+        page={{ status: "ok", products, pageCount: 3 }}
+        pageNumber={2}
       />,
     );
 
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByRole("link", { name: "Next page" })).toHaveAttribute(
-      "href",
-      "/?pageToken=a%2Bb%2Fc%3D",
+    expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+  });
+
+  it("shows no pager when there is only one page", () => {
+    render(
+      <ProductList
+        page={{ status: "ok", products, pageCount: 1 }}
+        pageNumber={1}
+      />,
     );
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
-  it("shows no link on the last page", () => {
-    render(<ProductList page={{ status: "ok", products }} />);
-
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
-  });
-
-  it("shows the empty state", () => {
-    render(<ProductList page={{ status: "ok", products: [] }} />);
+  it.each([1, 99])("shows the empty catalog on page %i", (pageNumber) => {
+    render(
+      <ProductList
+        page={{ status: "ok", products: [], pageCount: 0 }}
+        pageNumber={pageNumber}
+      />,
+    );
 
     expect(
       screen.getByText("There are no products to show."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("links to the first page from a page after the last one", () => {
+    render(
+      <ProductList
+        page={{ status: "ok", products: [], pageCount: 2 }}
+        pageNumber={99}
+      />,
+    );
+
+    expect(
+      screen.getByText("This page of products does not exist."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Go to the first page" }),
+    ).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
   it.each([
-    [undefined, "/"],
-    ["abc", "/?pageToken=abc"],
+    [1, "/"],
+    [2, "/?page=2"],
   ])(
-    "offers to load the same page again when the catalog is unavailable (token %s)",
-    (pageToken, href) => {
+    "offers to load page %i again when the catalog is unavailable",
+    (pageNumber, href) => {
       render(
-        <ProductList page={{ status: "unavailable" }} pageToken={pageToken} />,
+        <ProductList
+          page={{ status: "unavailable" }}
+          pageNumber={pageNumber}
+        />,
       );
 
       expect(screen.getByText(/Products are unavailable/)).toBeInTheDocument();
@@ -55,14 +85,4 @@ describe("ProductList", () => {
       );
     },
   );
-
-  it("links to the first page when the page token is invalid", () => {
-    render(
-      <ProductList page={{ status: "invalid-page-token" }} pageToken="bad" />,
-    );
-
-    expect(
-      screen.getByRole("link", { name: "Go to the first page" }),
-    ).toHaveAttribute("href", "/");
-  });
 });
