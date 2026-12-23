@@ -37,6 +37,18 @@ vars:
   ACTIONLINT: "{{.BIN}}/actionlint"
   ACTIONLINT_VERSION:
     sh: awk '$1 == "actionlint" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
+  KIND: "{{.BIN}}/kind"
+  KIND_VERSION:
+    sh: awk '$1 == "kind" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
+  KUBECTL: "{{.BIN}}/kubectl"
+  KUBECTL_VERSION:
+    sh: awk '$1 == "kubectl" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
+  HELM: "{{.BIN}}/helm"
+  HELM_VERSION:
+    sh: awk '$1 == "helm" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
+  KUBECONFORM: "{{.BIN}}/kubeconform"
+  KUBECONFORM_VERSION:
+    sh: awk '$1 == "kubeconform" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
   # Go version of the toolchain directive in go.work, for example 1.27.4. It
   # selects the golang image of test:race:docker.
   GO_VERSION:
@@ -137,8 +149,14 @@ tasks:
         echo "task doctor: all host tools are in place."
 
   tools:install:
-    desc: Install the binary tools (golangci-lint, actionlint) into .bin/ at the versions pinned in .tool-versions
-    deps: [tools:install:golangci-lint, tools:install:actionlint]
+    desc: Install the binary tools (golangci-lint, actionlint, kind, kubectl, helm, kubeconform) into .bin/ at the versions pinned in .tool-versions
+    deps:
+      - tools:install:golangci-lint
+      - tools:install:actionlint
+      - tools:install:kind
+      - tools:install:kubectl
+      - tools:install:helm
+      - tools:install:kubeconform
 
   tools:install:golangci-lint:
     desc: Install golangci-lint into .bin/ at the version pinned in .tool-versions
@@ -161,6 +179,89 @@ tasks:
       - test "$("{{.ACTIONLINT}}" -version 2>/dev/null | head -n1)" = "v{{.ACTIONLINT_VERSION}}"
     cmds:
       - GOBIN="{{.BIN}}" go install "github.com/rhysd/actionlint/cmd/actionlint@v{{.ACTIONLINT_VERSION}}"
+
+  tools:install:kind:
+    desc: Install kind into .bin/ at the version pinned in .tool-versions
+    status:
+      - test "$("{{.KIND}}" version --quiet 2>/dev/null)" = "{{.KIND_VERSION}}"
+    cmds:
+      - task: tools:download
+        vars:
+          NAME: kind
+          URL: "https://github.com/kubernetes-sigs/kind/releases/download/v{{.KIND_VERSION}}/kind-{{OS}}-{{ARCH}}"
+          CHECKSUM_URL: "https://github.com/kubernetes-sigs/kind/releases/download/v{{.KIND_VERSION}}/kind-{{OS}}-{{ARCH}}.sha256sum"
+
+  tools:install:kubectl:
+    desc: Install kubectl into .bin/ at the version pinned in .tool-versions
+    status:
+      - '"{{.KUBECTL}}" version --client 2>/dev/null | grep -qxF "Client Version: v{{.KUBECTL_VERSION}}"'
+    cmds:
+      - task: tools:download
+        vars:
+          NAME: kubectl
+          URL: "https://dl.k8s.io/release/v{{.KUBECTL_VERSION}}/bin/{{OS}}/{{ARCH}}/kubectl"
+          CHECKSUM_URL: "https://dl.k8s.io/release/v{{.KUBECTL_VERSION}}/bin/{{OS}}/{{ARCH}}/kubectl.sha256"
+
+  tools:install:helm:
+    desc: Install Helm into .bin/ at the version pinned in .tool-versions
+    status:
+      - test "$("{{.HELM}}" version --short 2>/dev/null | cut -d+ -f1)" = "v{{.HELM_VERSION}}"
+    cmds:
+      - task: tools:download
+        vars:
+          NAME: helm
+          URL: "https://get.helm.sh/helm-v{{.HELM_VERSION}}-{{OS}}-{{ARCH}}.tar.gz"
+          CHECKSUM_URL: "https://get.helm.sh/helm-v{{.HELM_VERSION}}-{{OS}}-{{ARCH}}.tar.gz.sha256sum"
+          MEMBER: "{{OS}}-{{ARCH}}/helm"
+
+  tools:install:kubeconform:
+    desc: Install kubeconform into .bin/ at the version pinned in .tool-versions
+    status:
+      - test "$("{{.KUBECONFORM}}" -v 2>/dev/null)" = "v{{.KUBECONFORM_VERSION}}"
+    cmds:
+      - task: tools:download
+        vars:
+          NAME: kubeconform
+          URL: "https://github.com/yannh/kubeconform/releases/download/v{{.KUBECONFORM_VERSION}}/kubeconform-{{OS}}-{{ARCH}}.tar.gz"
+          CHECKSUM_URL: "https://github.com/yannh/kubeconform/releases/download/v{{.KUBECONFORM_VERSION}}/CHECKSUMS"
+          MEMBER: kubeconform
+
+  # Downloads one release file, compares its SHA-256 with the published one and
+  # puts the binary into .bin/. MEMBER is the path of the binary in a .tar.gz;
+  # without it the file is the binary itself. The checksum file has a line
+  # "<sha256>  <file>" per file, or only the checksum (kubectl).
+  tools:download:
+    internal: true
+    silent: true
+    requires:
+      vars: [NAME, URL, CHECKSUM_URL]
+    cmds:
+      - |
+        set -eu
+        file="$(basename "{{.URL}}")"
+        tmp="$(mktemp -d)"
+        trap 'rm -rf "$tmp"' EXIT
+        curl -sSfL -o "$tmp/$file" "{{.URL}}"
+        curl -sSfL -o "$tmp/checksums" "{{.CHECKSUM_URL}}"
+        want="$(awk -v file="$file" 'NF == 1 || $2 == file { print $1; exit }' "$tmp/checksums")"
+        # sha256sum on Linux, shasum on macOS.
+        if command -v sha256sum >/dev/null; then
+          have="$(sha256sum "$tmp/$file" | awk '{ print $1 }')"
+        else
+          have="$(shasum -a 256 "$tmp/$file" | awk '{ print $1 }')"
+        fi
+        if [ -z "$want" ] || [ "$have" != "$want" ]; then
+          echo "{{.NAME}}: the SHA-256 of $file is $have, the published one is '$want'" >&2
+          exit 1
+        fi
+        binary="$tmp/$file"
+        if [ -n "{{.MEMBER}}" ]; then
+          tar -xzf "$tmp/$file" -C "$tmp" "{{.MEMBER}}"
+          binary="$tmp/{{.MEMBER}}"
+        fi
+        chmod 755 "$binary"
+        mkdir -p "{{.BIN}}"
+        mv -f "$binary" "{{.BIN}}/{{.NAME}}"
 
   lint:
     desc: Run golangci-lint in every go.work module

@@ -38,7 +38,7 @@ task web:build         # build of the web apps
 
 `task test` runs unit tests without the race detector, and `task test:race` runs them with it on the host, if a C compiler is installed. Unit tests in CI use `task test:race`. The module and build caches of `task test:race:docker` stay in the Docker volume `merch-store-go`; `docker volume rm merch-store-go` clears them.
 
-Other tools are not installed globally: `golangci-lint` and `actionlint` live in the gitignored `.bin/` at the version from `.tool-versions`, and Go tools run with `go tool` at the versions from `tools/go.mod`. After a version changes in `.tool-versions`, run `task tools` again.
+Other tools are not installed globally: `golangci-lint`, `actionlint`, `kind`, `kubectl`, `helm` and `kubeconform` live in the gitignored `.bin/` at the version from `.tool-versions`, and Go tools run with `go tool` at the versions from `tools/go.mod`. After a version changes in `.tool-versions`, run `task tools` again.
 
 ### Local stack
 

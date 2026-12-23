@@ -12,7 +12,7 @@ The only tools a developer installs. `task doctor` checks them and reports every
 | [Task](https://taskfile.dev) | 3.x, the version of `task` in [`.tool-versions`](../../.tool-versions) | every task | version |
 | Docker, with a running daemon | — | `test:race:docker`, integration tests (testcontainers), every `compose:` task | present, daemon reachable |
 | Docker Compose plugin (`docker compose`) | 2.17 (`--wait-timeout` of `compose:up`) | every `compose:` task | version |
-| curl | 7.76 (`--fail-with-body` of `compose:token`) | `tools:install:golangci-lint`, `compose:token` | present |
+| curl | 7.76 (`--fail-with-body` of `compose:token`) | `tools:install`, `compose:token` | present |
 | jq | 1.6 (`walk` of `compose:keycloak:export`) | `compose:keycloak:export` | present |
 | Git | — | the repository; `shared:proto:breaking` reads `.git` | no |
 | Node.js | the major version of [`web/.nvmrc`](../../web/.nvmrc) | every `web:` task | present; the `web:` tasks check the major version |
@@ -25,7 +25,7 @@ The only tools a developer installs. `task doctor` checks them and reports every
 - **Node.js:** with a version manager that reads `.nvmrc`, such as [fnm](https://github.com/Schniz/fnm) or [nvm](https://github.com/nvm-sh/nvm): `fnm use` or `nvm use` in `web/`.
 - **pnpm:** <https://pnpm.io/installation>. pnpm switches to the version pinned in `packageManager` by itself, so the installed release only starts it.
 
-The tasks also use the usual POSIX tools (`sh`, `awk`, `sed`, `sort`, `head`, `mktemp`, `basename`, `id`), which every Linux and macOS system has. Optional: a C compiler, only for `task test:race` on the host (`task test:race:docker` does without it).
+The tasks also use the usual POSIX tools (`sh`, `awk`, `sed`, `sort`, `head`, `mktemp`, `basename`, `id`), `bash`, `tar` and `sha256sum` or `shasum`, which every Linux and macOS system has. Optional: a C compiler, only for `task test:race` on the host (`task test:race:docker` does without it).
 
 The minimum versions of Docker Compose and Task are the ones `task doctor` checks; the Compose minimum is the `COMPOSE_MIN_VERSION` variable of the `doctor` task in [`Taskfile.yml`](../../Taskfile.yml). When a task starts to depend on a newer version of a host tool, raise the minimum in this table and, for Task or Compose, in the check.
 
@@ -44,6 +44,7 @@ Everything else is installed by the tasks or by Go at the version pinned in the 
 | Go toolchain | `toolchain` directive in [`go.work`](../../go.work) | Go itself (`GOTOOLCHAIN=auto`); CI with `actions/setup-go` from `go.work` | Change the directive, for example `go work edit -toolchain=go1.27.5`. The `go` directives of `go.work` and the `go.mod` files are the minimum language version; raise them only when the code needs it. |
 | Go tools: buf, protoc-gen-go, protoc-gen-go-grpc, protoc-gen-openapiv2; kin-openapi, the library of the repository's own `openapi2to3` (`tools/cmd/`) | `tool` directives and `require` of [`tools/go.mod`](../../tools/go.mod) | `go tool <name>` on first use; `task tools` downloads them | `go -C tools get <module>@<version>`, then `go -C tools mod tidy`, then `task shared:proto:gen` and commit the regenerated files. Dependabot opens a pull request only for a known vulnerability, see [Updates](#updates); a bump of a protoc plugin or of kin-openapi fails the generated-code check in CI, so redo it by hand with the commands above. |
 | Binary tools: golangci-lint, actionlint | [`.tool-versions`](../../.tool-versions) | `task tools` into the gitignored `.bin/`; CI with `task tools:install:<name>` | Change the version, run `task tools`, then `task lint` or `task lint:actions`. |
+| Cluster tools: kind, kubectl, Helm, kubeconform | `.tool-versions` | `task tools` into `.bin/`: the release file, checked against its published SHA-256 | Change the version, run `task tools`. |
 | Task | `.tool-versions` (minimum) | by hand, see above; CI with `go install` from `.tool-versions` | Change the version and install it. |
 | Go module dependencies | `go.mod` and `go.sum` of each module (`platform`, `shared`, every service under `services/`) | Go | `go -C <module> get <dependency>@<version>`, then `go -C <module> mod tidy`. Dependabot opens a pull request only for a known vulnerability, see [Updates](#updates). |
 | buf dependencies (googleapis) | [`shared/buf.lock`](../../shared/buf.lock) | buf | `task shared:proto:deps`, then `task shared:proto:gen`. |
