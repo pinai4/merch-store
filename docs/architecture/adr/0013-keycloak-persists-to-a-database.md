@@ -1,6 +1,6 @@
 # 0013. Keycloak persists to a database; the realm export is the initial state
 
-Status: accepted. Amends [0008](0008-authentication-model.md).
+Status: accepted. Amends [0008](0008-authentication-model.md). Amended by [0021](0021-cluster-deployment.md).
 
 ## Context
 
