@@ -47,3 +47,6 @@ Thumbs.db
 
 # Hashes of the files the local compose databases were created from
 deploy/compose/.stack-hash
+
+# Credentials of the local Kind cluster, written by `task kind:up`
+deploy/kind/.kubeconfig
