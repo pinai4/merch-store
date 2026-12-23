@@ -1,0 +1,35 @@
+# Tasks of the local Kind cluster (docs/architecture/README.md §11, ADR 0021).
+# Included from the root Taskfile as `kind:`, with deploy/kind/ as the working
+# directory: `task kind:up`. See README.md in this directory.
+version: "3"
+
+vars:
+  KIND_CLUSTER: merch-store
+
+tasks:
+  tools:check:
+    internal: true
+    preconditions:
+      - sh: test "$("{{.KIND}}" version --quiet 2>/dev/null)" = "{{.KIND_VERSION}}"
+        msg: "kind {{.KIND_VERSION}} (pinned in .tool-versions) is missing or outdated in .bin/. Run: task tools"
+      - sh: '"{{.KUBECTL}}" version --client 2>/dev/null | grep -qxF "Client Version: v{{.KUBECTL_VERSION}}"'
+        msg: "kubectl {{.KUBECTL_VERSION}} (pinned in .tool-versions) is missing or outdated in .bin/. Run: task tools"
+
+  # The kubeconfig is a file of its own, so the tasks never act on another
+  # cluster of the developer and ~/.kube/config is not changed.
+  up:
+    desc: Create the local Kind cluster with the namespace and the DNS rewrite of the public hosts; does nothing when it runs, starts it when it is stopped
+    deps: [":docker:check", tools:check]
+    cmds:
+      # Set in the command and not in `env:`, where a variable exported in the
+      # shell of the developer, such as KUBECONFIG, would win.
+      - >-
+        KIND="{{.KIND}}" KUBECTL="{{.KUBECTL}}" KIND_CLUSTER="{{.KIND_CLUSTER}}"
+        KUBECONFIG="{{.TASKFILE_DIR}}/.kubeconfig" ./up.sh
+
+  down:
+    desc: Delete the local Kind cluster and all its data
+    deps: [":docker:check", tools:check]
+    cmds:
+      - '"{{.KIND}}" delete cluster --name "{{.KIND_CLUSTER}}" --kubeconfig "{{.TASKFILE_DIR}}/.kubeconfig"'
+      - rm -f .kubeconfig

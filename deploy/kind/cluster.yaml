@@ -1,0 +1,18 @@
+# Local Kind cluster (docs/architecture/README.md §11, ADR 0021). Created with
+# `task kind:up`; see README.md in this directory.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    # The default image of the pinned kind release, by digest. Change it
+    # together with kind and kubectl (docs/process/dependencies.md).
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    extraPortMappings:
+      # The entry point: containerPort is the NodePort of the Envoy Service.
+      # hostPort is fixed, because it is part of the public URLs and of the
+      # Keycloak issuer. Only this machine can connect: the passwords in the
+      # cluster are public.
+      - containerPort: 30080
+        hostPort: 8080
+        listenAddress: 127.0.0.1
+        protocol: TCP

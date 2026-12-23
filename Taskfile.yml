@@ -13,8 +13,8 @@ version: "3"
 set: [pipefail]
 
 # Per-module task files, namespaced by module: `task shared:proto:gen`,
-# `task catalog:run`, the local compose stack: `task compose:up`, and the web
-# workspace: `task web:dev`.
+# `task catalog:run`, the local compose stack: `task compose:up`, the local Kind
+# cluster: `task kind:up`, and the web workspace: `task web:dev`.
 includes:
   shared:
     taskfile: ./shared
@@ -25,6 +25,9 @@ includes:
   compose:
     taskfile: ./deploy/compose
     dir: ./deploy/compose
+  kind:
+    taskfile: ./deploy/kind
+    dir: ./deploy/kind
   web:
     taskfile: ./web
     dir: ./web
