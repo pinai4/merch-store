@@ -44,7 +44,7 @@ The project is a pet project with two explicit goals:
 | Contracts | Protobuf managed with `buf`; OpenAPI generated from proto |
 | Observability | OpenTelemetry, Prometheus, Grafana, structured logs |
 | Deployment | docker-compose (infrastructure and Envoy), Kubernetes (Kind, staging) with Helm |
-| CI/CD | GitHub Actions, images in GHCR |
+| CI/CD | GitHub Actions; images in GHCR once a staging cluster exists (ADR 0021) |
 | Task runner | Taskfile |
 
 ## 3. System context
@@ -393,7 +393,8 @@ Monorepo with independent Go modules tied together by `go.work`.
 │   └── packages/           # shared UI, generated API client
 ├── deploy/
 │   ├── compose/            # infrastructure for local development
-│   ├── helm/               # generic service chart, values per service and environment
+│   ├── helm/               # generic chart for services and web apps, infrastructure charts, values per component and environment
+│   ├── kind/               # local cluster configuration, dev Secrets
 │   ├── envoy/
 │   └── keycloak/           # realm export
 ├── tests/
@@ -436,7 +437,7 @@ The layout and the rules are in [service-template.md](service-template.md); the 
 - A section may have `Validate() error`. Its messages name the variables without the prefix (`ADDR: must be host:port`); `config.Load` adds the prefix the service set (`GRPC_ADDR: …`). A section is not validated when a variable in it or in its nested sections is missing, empty or malformed, so a problem anywhere also skips the validation of the root struct.
 - `otel` has no section of its own and uses the standard `OTEL_*` variables.
 - Services do not read `.env` files; the Taskfile loads them for local runs.
-- Local: `.env` files with a committed example. Kubernetes: ConfigMap and Secret. Staging secrets come from GitHub Secrets at deploy time.
+- Local: `.env` files with a committed example. Kubernetes: ConfigMap and Secret. Charts refer to Secrets by name and never render them, except for the public dev credentials in the realm import; the dev Secrets of Kind are a committed manifest, those of staging will come from GitHub Secrets at deploy time (ADR 0021).
 
 ## 10. Observability
 
@@ -454,19 +455,23 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 |---|---|---|
 | local (compose) | docker-compose runs infrastructure (Postgres, Redis, Kafka, Keycloak, MinIO, Mailpit) and the Envoy gateway; Go services and web apps run from the host | fast development loop |
 | local (Kind) | the whole system from the same Helm charts as staging | full-system check, end-to-end tests |
-| staging | any Kubernetes cluster reachable from GitHub Actions through a kubeconfig secret | integration environment |
+| staging | any Kubernetes cluster reachable from GitHub Actions through a kubeconfig secret | integration environment; not set up yet, no phase includes it |
 
 - Envoy is the entry point in every environment, with the same static configuration (`deploy/envoy/envoy.yaml`) in compose and in the cluster. Upstreams are addressed by service DNS name and cluster port (`catalog:50051`): in the cluster the names are Kubernetes Services, in compose `extra_hosts` resolves them to the host, where services and web apps run (ADR 0011, ADR 0012).
-- One generic Helm chart for Go services with values per service and per environment.
+- In the cluster Envoy is the only entry point, without an ingress controller; in Kind its Service is a `NodePort` mapped to host port 8080. A CoreDNS rewrite in Kind sends the public hosts to Envoy, so pods use the same URLs as the browser (ADR 0021).
+- A gRPC service has a ClusterIP Service while it runs one replica and a headless one with two or more, so that Envoy balances per request; services that call it directly also use the `round_robin` policy (ADR 0021).
+- One generic Helm chart for Go services and web apps with values per component and per environment. Every component is a release of its own, all in one namespace, without an umbrella chart (ADR 0021).
+- One Dockerfile builds all Go services. An image is the same for every environment; the demo seed is a separate image, run as a Helm hook in Kind only. Kind uses images built locally from the working tree (ADR 0021).
+- A migration is compatible with the previous version of its service, which keeps running during a rolling update (ADR 0021).
 - Infrastructure uses simple single-replica charts (Kafka in KRaft mode). In production these would be managed services or operators.
-- Locally, all data of the stack, Keycloak's included, is kept between restarts. The Keycloak realm and the Postgres init scripts are applied only to an empty stack, so a change to either is applied by recreating the stack (`task compose:reset`), which deletes local data (ADR 0013).
+- In compose, all data of the stack, Keycloak's included, is kept between restarts. The Keycloak realm and the Postgres init scripts are applied only to an empty stack, so a change to either is applied by recreating the stack (`task compose:reset`), which deletes local data (ADR 0013). In Kind, data survives a deployment, and the same changes are applied by recreating the cluster (ADR 0021).
 - Stripe webhooks are forwarded locally with the Stripe CLI.
-- CI builds and tests only changed paths, pushes images to GHCR and runs `helm upgrade` for staging.
+- CI builds and tests only changed paths and builds the images they affect without publishing them. Publishing to GHCR and `helm upgrade` from CI are deferred until a staging cluster exists; the Envoy configuration and the realm are not ready for one yet (ADR 0021).
 
 ## 12. Development process
 
 - Trunk-based development: short-lived branches, pull requests into `main`, Conventional Commits.
-- Required checks: `golangci-lint` (including `depguard`), unit tests with the race detector, integration tests, `buf lint` and `buf breaking`, generated-code drift check, image build, and a Conventional Commits check of the PR title, which becomes the squash commit message.
+- Required checks: `golangci-lint` (including `depguard`), unit tests with the race detector, integration tests, `buf lint` and `buf breaking`, generated-code drift check, build of the affected images (ADR 0021), and a Conventional Commits check of the PR title, which becomes the squash commit message.
 - Test levels:
   - unit — `domain` and `usecase`;
   - integration — adapters, migrations, the demo seed and the start and stop of the whole service against real dependencies with testcontainers; `platform/testcontainers` has a helper package per dependency (`pgtest`: an isolated Postgres database with the service's migrations applied);
