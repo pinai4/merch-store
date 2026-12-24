@@ -392,7 +392,7 @@ tasks:
   # skipping checks. The checks run in order and stop at the first failure.
   # MODULES selects the Go modules; the image and web checks always run.
   check:
-    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, test:race:docker, test:integration, images, web:lint, web:typecheck, web:test, web:build); accepts MODULES
+    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, test:race:docker, test:integration, images, web:lint, web:typecheck, web:test, web:build, web:image); accepts MODULES
     cmds:
       - task: docker:check
       - task: lint
@@ -405,3 +405,4 @@ tasks:
       - task: web:typecheck
       - task: web:test
       - task: web:build
+      - task: web:image

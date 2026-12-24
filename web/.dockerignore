@@ -1,0 +1,24 @@
+# The build context of the web images is web/. Everything is left out except
+# the manifests of the workspace, the apps and the packages.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!marketplace
+!packages
+
+# Installed and built inside the image.
+**/node_modules
+**/.next
+
+# Local configuration must not reach an image or a build layer: Next.js copies
+# .env and .env.production into its standalone output.
+**/.env
+**/.env.*
+
+# Not part of a build: a change here does not rebuild an image.
+**/*.test.js
+**/*.test.jsx
+**/*.fixture.js
+**/vitest.*
+**/*.md

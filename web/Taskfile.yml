@@ -66,6 +66,18 @@ tasks:
     cmds:
       - pnpm build
 
+  # Node.js runs inside the image, so the host needs only Docker.
+  image:
+    desc: Build the container image of the marketplace, merch-store/marketplace:dev, from the working tree (needs Docker)
+    deps: [":docker:check"]
+    cmds:
+      - >-
+        docker build
+        --file "{{.ROOT_DIR}}/deploy/docker/marketplace.Dockerfile"
+        --build-arg NODE_VERSION="{{.NODE_VERSION}}"
+        --tag merch-store/marketplace:dev
+        .
+
   # The types of the API client are generated from the OpenAPI 3 spec that
   # `task shared:proto:gen` writes; run this after it. The CI web job runs it
   # and fails when the committed schema.d.ts differs.
