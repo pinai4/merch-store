@@ -1,11 +1,12 @@
 // @vitest-environment node
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCookieJar } from "@/auth/cookie-jar.fixture";
 import { readSession, writeSession } from "@/auth/session-store";
 
-import { proxy } from "./proxy";
+import { config, proxy } from "./proxy";
 
 // The tests of "proxy" give the result of the refresh; the tests of "proxy
 // with Keycloak" run the real refresh against a fake token endpoint.
@@ -110,6 +111,26 @@ describe("proxy", () => {
 
     expect(response.headers.get("set-cookie")).toBeNull();
   });
+});
+
+describe("proxy matcher", () => {
+  /** @param {string} url */
+  const matches = (url) =>
+    unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
+
+  it.each(["/", "/login-error", "/api/healthy", "/api/health/details"])(
+    "runs for %s",
+    (url) => {
+      expect(matches(url)).toBe(true);
+    },
+  );
+
+  it.each(["/api/health", "/api/auth/login", "/_next/static/chunk.js"])(
+    "does not run for %s",
+    (url) => {
+      expect(matches(url)).toBe(false);
+    },
+  );
 });
 
 describe("proxy with Keycloak", () => {
