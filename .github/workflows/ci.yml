@@ -3,7 +3,8 @@
 #
 # changes     compares the change with its base once and decides what runs:
 #             the Go modules (.github/scripts/changed-go-modules.sh), the
-#             contract checks, actionlint, the Envoy check and the web checks.
+#             contract checks, actionlint, the Envoy check, the images and the
+#             web checks.
 # module      runs `task lint`, `task test:race` and `task test:integration`
 #             for each selected module. Unit tests run with the race detector
 #             (the runner has gcc, which cgo needs); integration tests bypass
@@ -15,6 +16,9 @@
 # actionlint  lints the workflows in .github/workflows/ with `task lint:actions`.
 # envoy       validates the Envoy configuration with `task compose:envoy:validate`
 #             (envoy --mode validate with the image and mounts of compose).
+# image       runs `task images` for each selected Go service: builds the image
+#             of the service and of its demo seed to check the Dockerfile, and
+#             publishes nothing (ADR 0021).
 # web         runs `task web:install`, the drift check of the API client
 #             (regenerate its types from the OpenAPI 3 spec and fail if the
 #             committed files differ), `task web:lint`, `task web:typecheck`,
@@ -60,6 +64,7 @@ jobs:
       base: ${{ steps.select.outputs.base }}
       actionlint: ${{ steps.select.outputs.actionlint }}
       envoy: ${{ steps.select.outputs.envoy }}
+      images: ${{ steps.select.outputs.images }}
       web: ${{ steps.select.outputs.web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,9 +93,16 @@ jobs:
           # The Envoy configuration, the compose service that runs it and the
           # descriptor set it loads.
           envoy_pattern='^(deploy/envoy/|deploy/compose/|shared/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          # What every service image is built from, and the files that define
+          # how it is built. A change under services/<name>/ selects only the
+          # image of that service.
+          image_pattern='^(platform/|shared/)|^(deploy/docker/go-service\.Dockerfile|\.dockerignore|go\.work|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
           # The web workspace, the OpenAPI specs its API client is generated
           # from, and the files that define how the web checks run.
           web_pattern='^(web/|shared/gen/openapi/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+
+          mapfile -t services < <(cd services && ls -d */ | tr -d /)
+          to_json() { jq -cn '$ARGS.positional' --args "$@"; }
 
           # A push without a usable previous commit (a new branch or a
           # rewritten history) has nothing to compare with: run everything,
@@ -104,6 +116,7 @@ jobs:
               echo "base="
               echo "actionlint=true"
               echo "envoy=true"
+              echo "images=$(to_json "${services[@]}")"
               echo "web=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
@@ -120,6 +133,11 @@ jobs:
           if grep -Eq "$actionlint_pattern" <<< "$changed"; then actionlint=true; fi
           envoy=false
           if grep -Eq "$envoy_pattern" <<< "$changed"; then envoy=true; fi
+          selected=()
+          for service in "${services[@]}"; do
+            if grep -Eq "$image_pattern|^services/$service/" <<< "$changed"; then selected+=("$service"); fi
+          done
+          images=$(to_json "${selected[@]}")
           web=false
           if grep -Eq "$web_pattern" <<< "$changed"; then web=true; fi
 
@@ -127,6 +145,7 @@ jobs:
           echo "Contract checks: $proto"
           echo "actionlint: $actionlint"
           echo "Envoy: $envoy"
+          echo "Images: $images"
           echo "Web: $web"
           {
             echo "modules=$modules"
@@ -134,6 +153,7 @@ jobs:
             echo "base=$BASE"
             echo "actionlint=$actionlint"
             echo "envoy=$envoy"
+            echo "images=$images"
             echo "web=$web"
           } >> "$GITHUB_OUTPUT"
 
@@ -279,6 +299,35 @@ jobs:
       - name: Validate
         run: task compose:envoy:validate
 
+  image:
+    name: image (${{ matrix.service }})
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.images) }}
+    env:
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # task is built with `go install`; the images are built with the Go of
+      # their base image.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      - name: Build
+        run: task images SERVICES="$SERVICE"
+
   web:
     name: web
     needs: changes
@@ -345,7 +394,7 @@ jobs:
 
   ci:
     name: ci
-    needs: [changes, module, proto, actionlint, envoy, web]
+    needs: [changes, module, proto, actionlint, envoy, image, web]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -356,11 +405,12 @@ jobs:
           PROTO: ${{ needs.proto.result }}
           ACTIONLINT: ${{ needs.actionlint.result }}
           ENVOY: ${{ needs.envoy.result }}
+          IMAGE: ${{ needs.image.result }}
           WEB: ${{ needs.web.result }}
         run: |
-          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT, envoy: $ENVOY, web: $WEB"
+          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT, envoy: $ENVOY, image: $IMAGE, web: $WEB"
           # A job is skipped when the change cannot affect it.
           [[ $CHANGES == success ]] || exit 1
-          for result in "$MODULE" "$PROTO" "$ACTIONLINT" "$ENVOY" "$WEB"; do
+          for result in "$MODULE" "$PROTO" "$ACTIONLINT" "$ENVOY" "$IMAGE" "$WEB"; do
             [[ $result == success || $result == skipped ]] || exit 1
           done
