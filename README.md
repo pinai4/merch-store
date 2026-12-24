@@ -35,6 +35,7 @@ task web:lint          # ESLint and the Prettier check on the web workspace
 task web:typecheck     # type check of the web workspace with tsc and each jsconfig.json
 task web:test          # unit tests of the web workspace with Vitest
 task web:build         # build of the web apps
+task web:image         # container image of the marketplace (needs Docker)
 ```
 
 `task test` runs unit tests without the race detector, and `task test:race` runs them with it on the host, if a C compiler is installed. Unit tests in CI use `task test:race`. The module and build caches of `task test:race:docker` stay in the Docker volume `merch-store-go`; `docker volume rm merch-store-go` clears them.

@@ -27,8 +27,9 @@ export async function proxy(request) {
 
 export const config = {
   matcher: [
-    // Not the static files, and not the auth routes, which handle the
-    // session cookies themselves.
-    "/((?!api/auth/|_next/static/|_next/image|favicon\\.ico$).*)",
+    // Not the static files, not the auth routes, which handle the session
+    // cookies themselves, and not the health endpoint, which must not depend
+    // on Keycloak.
+    "/((?!api/auth/|api/health$|_next/static/|_next/image|favicon\\.ico$).*)",
   ],
 };

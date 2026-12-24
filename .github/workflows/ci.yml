@@ -3,8 +3,8 @@
 #
 # changes     compares the change with its base once and decides what runs:
 #             the Go modules (.github/scripts/changed-go-modules.sh), the
-#             contract checks, actionlint, the Envoy check, the images and the
-#             web checks.
+#             contract checks, actionlint, the Envoy check, the images, the
+#             web checks and the web image.
 # module      runs `task lint`, `task test:race` and `task test:integration`
 #             for each selected module. Unit tests run with the race detector
 #             (the runner has gcc, which cgo needs); integration tests bypass
@@ -25,6 +25,8 @@
 #             `task web:test` and `task web:build` for the web workspace (ADR
 #             0017, 0018) when web/ or the generated OpenAPI specs in
 #             shared/gen/openapi/ changed.
+# web-image   runs `task web:image`: builds the image of the marketplace to check
+#             the Dockerfile, and publishes nothing (ADR 0021).
 # ci          always runs and fails if any job above failed; it is the check to
 #             make required, because the jobs above are skipped or renamed from
 #             one change to the next (a required check that never runs stays
@@ -66,6 +68,7 @@ jobs:
       envoy: ${{ steps.select.outputs.envoy }}
       images: ${{ steps.select.outputs.images }}
       web: ${{ steps.select.outputs.web }}
+      web_image: ${{ steps.select.outputs.web_image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,6 +103,9 @@ jobs:
           # The web workspace, the OpenAPI specs its API client is generated
           # from, and the files that define how the web checks run.
           web_pattern='^(web/|shared/gen/openapi/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          # What the image of the marketplace is built from, and the files that
+          # define how it is built.
+          web_image_pattern='^web/|^(deploy/docker/marketplace\.Dockerfile|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
 
           mapfile -t services < <(cd services && ls -d */ | tr -d /)
           to_json() { jq -cn '$ARGS.positional' --args "$@"; }
@@ -118,6 +124,7 @@ jobs:
               echo "envoy=true"
               echo "images=$(to_json "${services[@]}")"
               echo "web=true"
+              echo "web_image=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -140,6 +147,8 @@ jobs:
           images=$(to_json "${selected[@]}")
           web=false
           if grep -Eq "$web_pattern" <<< "$changed"; then web=true; fi
+          web_image=false
+          if grep -Eq "$web_image_pattern" <<< "$changed"; then web_image=true; fi
 
           echo "Go modules: $modules"
           echo "Contract checks: $proto"
@@ -147,6 +156,7 @@ jobs:
           echo "Envoy: $envoy"
           echo "Images: $images"
           echo "Web: $web"
+          echo "Web image: $web_image"
           {
             echo "modules=$modules"
             echo "proto=$proto"
@@ -155,6 +165,7 @@ jobs:
             echo "envoy=$envoy"
             echo "images=$images"
             echo "web=$web"
+            echo "web_image=$web_image"
           } >> "$GITHUB_OUTPUT"
 
   module:
@@ -392,9 +403,32 @@ jobs:
       - name: Build
         run: task web:build
 
+  web-image:
+    name: web-image
+    needs: changes
+    if: needs.changes.outputs.web_image == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # task is built with `go install`; the image is built with the Node.js of
+      # its base image.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      - name: Build
+        run: task web:image
+
   ci:
     name: ci
-    needs: [changes, module, proto, actionlint, envoy, image, web]
+    needs: [changes, module, proto, actionlint, envoy, image, web, web-image]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -407,10 +441,11 @@ jobs:
           ENVOY: ${{ needs.envoy.result }}
           IMAGE: ${{ needs.image.result }}
           WEB: ${{ needs.web.result }}
+          WEB_IMAGE: ${{ needs.web-image.result }}
         run: |
-          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT, envoy: $ENVOY, image: $IMAGE, web: $WEB"
+          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT, envoy: $ENVOY, image: $IMAGE, web: $WEB, web-image: $WEB_IMAGE"
           # A job is skipped when the change cannot affect it.
           [[ $CHANGES == success ]] || exit 1
-          for result in "$MODULE" "$PROTO" "$ACTIONLINT" "$ENVOY" "$IMAGE" "$WEB"; do
+          for result in "$MODULE" "$PROTO" "$ACTIONLINT" "$ENVOY" "$IMAGE" "$WEB" "$WEB_IMAGE"; do
             [[ $result == success || $result == skipped ]] || exit 1
           done
