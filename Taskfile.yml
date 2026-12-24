@@ -53,11 +53,15 @@ vars:
   KUBECONFORM_VERSION:
     sh: awk '$1 == "kubeconform" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
   # Go version of the toolchain directive in go.work, for example 1.27.4. It
-  # selects the golang image of test:race:docker.
+  # selects the golang image of test:race:docker and of the service images.
   GO_VERSION:
     sh: awk '$1 == "toolchain" { sub(/^go/, "", $2); print $2 }' "{{.ROOT_DIR}}/go.work"
   # Named Docker volume with the module and build caches of test:race:docker.
   GO_CACHE_VOLUME: merch-store-go
+  # Names of the services under services/, one per line. Override it to build
+  # the images of one service, as CI does: `task images SERVICES=catalog`.
+  SERVICES:
+    sh: cd "{{.ROOT_DIR}}/services" && ls -d */ | tr -d /
   TASK_MIN_VERSION:
     sh: awk '$1 == "task" { print $2 }' "{{.ROOT_DIR}}/.tool-versions"
   # Directories of the modules listed in go.work, one per line. Override it to
@@ -333,7 +337,7 @@ tasks:
     internal: true
     preconditions:
       - sh: docker info >/dev/null 2>&1
-        msg: "Docker is not available: 'docker info' failed. Start Docker; test:race:docker, the integration tests and the compose tasks need it."
+        msg: "Docker is not available: 'docker info' failed. Start Docker; test:race:docker, the integration tests, the images and the compose tasks need it."
 
   # Integration tests live in <module>/tests/ and carry //go:build integration
   # (docs/architecture/README.md §12). A module without tests/ has none and is
@@ -351,6 +355,28 @@ tasks:
             echo "{{.ITEM}}: no tests/ directory, no integration tests"
           fi
 
+  # Builds merch-store/<service>:dev and, when the service has cmd/seed,
+  # merch-store/<service>-seed:dev: two images, so that the image of a service
+  # never holds demo data (ADR 0021).
+  images:
+    desc: Build the container images of every Go service, and of its demo seed if it has one, from the working tree; accepts SERVICES
+    deps: [docker:check]
+    cmds:
+      - for: { var: SERVICES }
+        cmd: |
+          set -eu
+          build() {
+            docker build \
+              --file "{{.ROOT_DIR}}/deploy/docker/go-service.Dockerfile" \
+              --build-arg GO_VERSION="{{.GO_VERSION}}" \
+              --build-arg SERVICE="{{.ITEM}}" \
+              --target "$1" --tag "$2" "{{.ROOT_DIR}}"
+          }
+          build service "merch-store/{{.ITEM}}:dev"
+          if [ -d "{{.ROOT_DIR}}/services/{{.ITEM}}/cmd/seed" ]; then
+            build seed "merch-store/{{.ITEM}}-seed:dev"
+          fi
+
   fmt:
     desc: Format Go code in every go.work module with the formatters of .golangci.yml
     preconditions:
@@ -364,9 +390,9 @@ tasks:
   # Unit tests run with the race detector in Docker, so no C compiler is
   # needed. Docker is checked first: without it the run fails instead of
   # skipping checks. The checks run in order and stop at the first failure.
-  # MODULES selects the Go modules; the web checks always run.
+  # MODULES selects the Go modules; the image and web checks always run.
   check:
-    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, test:race:docker, test:integration, web:lint, web:typecheck, web:test, web:build); accepts MODULES
+    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, test:race:docker, test:integration, images, web:lint, web:typecheck, web:test, web:build); accepts MODULES
     cmds:
       - task: docker:check
       - task: lint
@@ -374,6 +400,7 @@ tasks:
       - task: compose:envoy:validate
       - task: test:race:docker
       - task: test:integration
+      - task: images
       - task: web:lint
       - task: web:typecheck
       - task: web:test

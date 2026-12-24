@@ -1,0 +1,16 @@
+# The build context of the images is the repository root. Everything is left
+# out except the directories that a Dockerfile copies from.
+*
+!platform
+!shared
+!services
+
+# Local configuration must not reach an image or a build layer.
+**/.env
+**/.env.*
+
+# Not part of a binary: a change here does not rebuild an image.
+**/*_test.go
+**/tests
+**/testdata
+**/*.md

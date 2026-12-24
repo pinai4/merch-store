@@ -10,7 +10,7 @@ The only tools a developer installs. `task doctor` checks them and reports every
 |---|---|---|---|
 | Go | 1.21, any later release | every Go task; installs Task and actionlint | present, loads `go.work` |
 | [Task](https://taskfile.dev) | 3.x, the version of `task` in [`.tool-versions`](../../.tool-versions) | every task | version |
-| Docker, with a running daemon | — | `test:race:docker`, integration tests (testcontainers), every `compose:` and `kind:` task | present, daemon reachable |
+| Docker, with a running daemon | 23.0 (BuildKit by default, for `images`) | `test:race:docker`, integration tests (testcontainers), `images`, every `compose:` and `kind:` task | present, daemon reachable |
 | Docker Compose plugin (`docker compose`) | 2.17 (`--wait-timeout` of `compose:up`) | every `compose:` task | version |
 | curl | 7.76 (`--fail-with-body` of `compose:token`) | `tools:install`, `compose:token`, `kind:up` | present |
 | jq | 1.6 (`walk` of `compose:keycloak:export`) | `compose:keycloak:export`, `kind:up` | present |
@@ -51,7 +51,8 @@ Everything else is installed by the tasks or by Go at the version pinned in the 
 | buf dependencies (googleapis) | [`shared/buf.lock`](../../shared/buf.lock) | buf | `task shared:proto:deps`, then `task shared:proto:gen`. |
 | Docker images of the local stack: Postgres, Keycloak, Envoy | `image:` in [`deploy/compose/compose.yaml`](../../deploy/compose/compose.yaml) | Docker, on `task compose:up` | Change the tag, then `task compose:up` (Postgres: also the test image, see below; a new major version needs `task compose:reset`). |
 | Postgres image of the integration tests | `pgtest.Image` in [`platform/testcontainers/pgtest/pgtest.go`](../../platform/testcontainers/pgtest/pgtest.go) | testcontainers | Together with the compose image, see below. |
-| `golang` image of `test:race:docker` | the `toolchain` directive in `go.work` | Docker | Follows the Go toolchain. |
+| `golang` image of `test:race:docker` and of the build stage of the service images | the `toolchain` directive in `go.work` | Docker | Follows the Go toolchain. |
+| Base image of the Go services: distroless static | `FROM` in [`deploy/docker/go-service.Dockerfile`](../../deploy/docker/go-service.Dockerfile), by digest, because the tag moves | Docker, on `task images` | Take the index digest that `docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot` prints first, replace the one in `FROM`, then `task images`. |
 | Ryuk image of testcontainers | the `testcontainers-go` version in `platform/go.mod` | testcontainers | Follows `testcontainers-go`. |
 | Node.js | [`web/.nvmrc`](../../web/.nvmrc) | by hand, see above; CI with `actions/setup-node` from `web/.nvmrc` | Change the version, switch to it (`fnm use` or `nvm use`), then `task web:install`, `task web:lint`, `task web:typecheck`, `task web:test`, `task web:build`. On a new major, move `@types/node` to the same major, see [Versions pinned below the latest](#versions-pinned-below-the-latest). |
 | pnpm | `packageManager` in [`web/package.json`](../../web/package.json) | pnpm itself, on the first command in `web/`; CI with `pnpm/action-setup` from `packageManager` | Change the version, then `task web:install`. |

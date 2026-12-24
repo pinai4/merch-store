@@ -1,6 +1,6 @@
 # Tasks of the catalog service. Included from the root Taskfile as `catalog:`,
-# with services/catalog/ as the working directory: `task catalog:run`. Tests
-# and lint run the root tasks for this module only.
+# with services/catalog/ as the working directory: `task catalog:run`. Tests,
+# lint and the images run the root tasks for this module only.
 version: "3"
 
 vars:
@@ -47,3 +47,9 @@ tasks:
     cmds:
       - task: :lint
         vars: { MODULES: "{{.MODULE}}" }
+
+  images:
+    desc: Build the images merch-store/catalog:dev and merch-store/catalog-seed:dev from the working tree
+    cmds:
+      - task: :images
+        vars: { SERVICES: catalog }

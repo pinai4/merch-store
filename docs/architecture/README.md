@@ -393,6 +393,7 @@ Monorepo with independent Go modules tied together by `go.work`.
 │   └── packages/           # shared UI, generated API client
 ├── deploy/
 │   ├── compose/            # infrastructure for local development
+│   ├── docker/             # Dockerfile of the Go services
 │   ├── helm/               # generic chart for services and web apps, infrastructure charts, values per component and environment
 │   ├── kind/               # local cluster configuration, dev Secrets
 │   ├── envoy/
@@ -486,7 +487,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
   - `ci` (`.github/workflows/ci.yml`), also started by every push to `main`. Its job `changes` compares the change with its base once and selects what runs (ADR 0001): `module`, a matrix that lints and tests each affected Go module (`.github/scripts/changed-go-modules.sh`); `proto`, which runs `buf lint`, `buf breaking` and the drift check when `shared/`, `tools/` or a file that defines how buf runs changed; `actionlint`, when a workflow file, `Taskfile.yml` or `.tool-versions` changed; `envoy`, which runs `envoy --mode validate` on the gateway configuration when `deploy/envoy/`, `deploy/compose/`, the descriptor set or a file that defines how the check runs changed; `web`, which installs the web workspace and runs its lint, type check, unit tests and build (`task web:install`, `web:lint`, `web:typecheck`, `web:test`, `web:build`; ADR 0018) when `web/`, the OpenAPI specs in `shared/gen/openapi/` or a file that defines how the checks run changed. A push without a usable base commit runs every job. The job `ci` always runs and fails if any job failed; the others pass when they succeed or are skipped;
   - `pr-title`, the Conventional Commits check of the title. It stays separate because it also runs when the title is edited, which must not re-run the `ci` jobs.
 - The ruleset on `main` requires the checks `ci` and `pr-title`; the other jobs are skipped or renamed from one change to the next, and a required check that never runs stays pending.
-- `task check` runs locally what CI checks: `lint`, `lint:actions`, `compose:envoy:validate`, `test:race:docker`, `test:integration`, `web:lint`, `web:typecheck`, `web:test` and `web:build`. It is the only place that lists them; `MODULES` narrows the Go checks to one module, the web checks always run.
+- `task check` runs locally what CI checks: `lint`, `lint:actions`, `compose:envoy:validate`, `test:race:docker`, `test:integration`, `images`, `web:lint`, `web:typecheck`, `web:test` and `web:build`. It is the only place that lists them; `MODULES` narrows the Go checks to one module, the image and web checks always run.
 - `Taskfile.yml` in the root includes per-service task files: code generation, lint, tests, migrations, compose up, deploy to Kind. Tool versions are pinned in the repository: Go by the `toolchain` directive in `go.work`, Go tools by `tool` directives in `tools/go.mod` (run with `go tool`), binary tools in `.tool-versions`; `task tools` installs the binaries into the project-local `.bin/`. A Go tool whose dependencies conflict with those of `tools/go.mod` is pinned as a binary tool and built with `go install` (actionlint).
 
 ## 13. Implementation phases
