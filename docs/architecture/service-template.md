@@ -45,6 +45,17 @@ The top level of `internal/` holds only `domain`, `usecase`, `adapters` and `app
 
 Demo data is loaded by the separate binary `cmd/seed`, never by the service. Only `cmd/seed` imports `internal/app/seed`, so the service binary does not carry the data. It applies the migrations first, so the service does not have to run before it. The seed can be run again without changing the rows it created: fixed ids and `ON CONFLICT DO NOTHING`.
 
+## Container image
+
+[`deploy/docker/go-service.Dockerfile`](../../deploy/docker/go-service.Dockerfile) builds the images of every service ([ADR 0021](adr/0021-cluster-deployment.md)): `merch-store/<name>` with the binary of `cmd/<name>` and, when the service has `cmd/seed`, the separate `merch-store/<name>-seed`. `task images` and CI find the services by their directories under `services/`, so a new service needs no Dockerfile and no CI change, only:
+
+- the layout above, with a `go.mod` that has `replace` directives for `platform` and `shared`, and a committed `go.sum`;
+- a task `images` in its Taskfile, like the one of `catalog`.
+
+An image is built without the workspace (`GOWORK=off`), from the versions in the `go.mod` of the service, while local builds and tests use the workspace, where another module can raise the version of a shared dependency. Keep the versions equal.
+
+The image has no shell and runs as a non-root user (65532). A service listens on a port above 1023 and does not write files.
+
 ## Layers
 
 - Dependencies point inward: `adapters → usecase → domain`; `app` may import everything.

@@ -30,6 +30,7 @@ task lint:actions      # actionlint on the GitHub Actions workflows
 task compose:envoy:validate  # envoy --mode validate on the gateway configuration (needs deploy/compose/.env)
 task test:race:docker  # unit tests with the race detector, in Docker
 task test:integration  # integration tests in every Go module (needs Docker), never cached
+task images            # container images of the Go services and their seeds (needs Docker)
 task web:lint          # ESLint and the Prettier check on the web workspace
 task web:typecheck     # type check of the web workspace with tsc and each jsconfig.json
 task web:test          # unit tests of the web workspace with Vitest
