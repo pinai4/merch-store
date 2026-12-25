@@ -10,12 +10,12 @@ tasks:
       - sh: test -f .env
         msg: "deploy/compose/.env is missing. Create it from the example: cp deploy/compose/.env.example deploy/compose/.env"
 
-  # The databases are created once, from deploy/keycloak/ and postgres/init/,
+  # The databases are created once, from deploy/keycloak/ and deploy/postgres/init/,
   # and kept until `reset`; see the "Data and compose:reset" section of
   # README.md. stack-hash.sh records the files when the Postgres volume is
   # created, before the init scripts run, and warns when they changed since.
   up:
-    desc: Start the local stack (Postgres, Keycloak, Envoy) and wait until every container is healthy; warns when deploy/keycloak/ or postgres/init/ changed since the databases were created
+    desc: Start the local stack (Postgres, Keycloak, Envoy) and wait until every container is healthy; warns when deploy/keycloak/ or deploy/postgres/init/ changed since the databases were created
     deps: [":docker:check", env:check]
     cmds:
       - |

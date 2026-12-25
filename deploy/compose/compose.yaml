@@ -22,7 +22,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
       # Runs only on the first start with an empty data directory.
-      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # -h 127.0.0.1 checks over TCP. While the init scripts run, the image
       # starts a temporary server that listens only on the Unix socket, so a
@@ -47,7 +47,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      # The database and the user are created by postgres/init/.
+      # The database and the user are created by deploy/postgres/init/.
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: keycloak

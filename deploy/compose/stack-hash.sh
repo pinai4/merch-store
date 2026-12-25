@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tracks whether the databases of the local stack match the files they were
 # created from: the realm in deploy/keycloak/, which Keycloak imports only into
-# an empty database, and the init scripts in deploy/compose/postgres/init/,
+# an empty database, and the init scripts in deploy/postgres/init/,
 # which Postgres runs only on an empty volume. Neither is applied again to
 # existing data, so a change to either needs `task compose:reset` (README.md,
 # "Data and compose:reset").
@@ -9,7 +9,7 @@
 # The hashes are kept in deploy/compose/.stack-hash (gitignored), one line per
 # directory:
 #   realm <sha256 of deploy/keycloak/>
-#   init <sha256 of deploy/compose/postgres/init/>
+#   init <sha256 of deploy/postgres/init/>
 #
 # Usage, from deploy/compose/Taskfile.yml:
 #   stack-hash.sh write        both lines; when the Postgres volume is created
@@ -22,7 +22,7 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
 
 state=deploy/compose/.stack-hash
-dirs=(realm:deploy/keycloak init:deploy/compose/postgres/init)
+dirs=(realm:deploy/keycloak init:deploy/postgres/init)
 
 # sha256sum on Linux, shasum on macOS.
 if command -v sha256sum >/dev/null; then sha=(sha256sum); else sha=(shasum -a 256); fi
