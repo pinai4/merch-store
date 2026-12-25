@@ -1,0 +1,17 @@
+# catalog in every environment. The variables are described in
+# services/catalog/.env.example.
+image:
+  repository: merch-store/catalog
+
+port: 50051
+
+probe:
+  type: grpc
+
+env:
+  GRPC_PORT: "50051"
+  AUTH_AUDIENCE: merch-api
+  OTEL_SERVICE_NAME: catalog
+
+# DATABASE_URL
+secrets: [catalog]

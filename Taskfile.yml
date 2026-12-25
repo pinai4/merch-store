@@ -14,7 +14,8 @@ set: [pipefail]
 
 # Per-module task files, namespaced by module: `task shared:proto:gen`,
 # `task catalog:run`, the local compose stack: `task compose:up`, the local Kind
-# cluster: `task kind:up`, and the web workspace: `task web:dev`.
+# cluster: `task kind:up`, the Helm charts: `task helm:check`, and the web
+# workspace: `task web:dev`.
 includes:
   shared:
     taskfile: ./shared
@@ -28,6 +29,9 @@ includes:
   kind:
     taskfile: ./deploy/kind
     dir: ./deploy/kind
+  helm:
+    taskfile: ./deploy/helm
+    dir: ./deploy/helm
   web:
     taskfile: ./web
     dir: ./web
@@ -390,14 +394,15 @@ tasks:
   # Unit tests run with the race detector in Docker, so no C compiler is
   # needed. Docker is checked first: without it the run fails instead of
   # skipping checks. The checks run in order and stop at the first failure.
-  # MODULES selects the Go modules; the image and web checks always run.
+  # MODULES selects the Go modules; the other checks always run.
   check:
-    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, test:race:docker, test:integration, images, web:lint, web:typecheck, web:test, web:build, web:image); accepts MODULES
+    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, helm:check, test:race:docker, test:integration, images, web:lint, web:typecheck, web:test, web:build, web:image); accepts MODULES
     cmds:
       - task: docker:check
       - task: lint
       - task: lint:actions
       - task: compose:envoy:validate
+      - task: helm:check
       - task: test:race:docker
       - task: test:integration
       - task: images

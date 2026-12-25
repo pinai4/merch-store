@@ -28,6 +28,7 @@ task --list            # all available tasks
 task lint              # golangci-lint in every Go module
 task lint:actions      # actionlint on the GitHub Actions workflows
 task compose:envoy:validate  # envoy --mode validate on the gateway configuration (needs deploy/compose/.env)
+task helm:check        # lint, render and validate the Helm charts (downloads the Kubernetes schemas)
 task test:race:docker  # unit tests with the race detector, in Docker
 task test:integration  # integration tests in every Go module (needs Docker), never cached
 task images            # container images of the Go services and their seeds (needs Docker)
