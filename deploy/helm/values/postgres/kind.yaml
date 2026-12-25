@@ -1,0 +1,3 @@
+# Postgres in the local Kind cluster.
+storage:
+  size: 1Gi

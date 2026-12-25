@@ -1,0 +1,13 @@
+{{- $scripts := .Files.Glob "init/*" }}
+{{- if not $scripts }}
+{{- fail "init/ has no files: it must be a symbolic link to deploy/postgres/init/" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-init
+  labels:
+    {{- include "postgres.selectorLabels" . | nindent 4 }}
+    {{- include "postgres.commonLabels" . | nindent 4 }}
+data:
+  {{- $scripts.AsConfig | nindent 2 }}

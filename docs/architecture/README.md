@@ -397,6 +397,7 @@ Monorepo with independent Go modules tied together by `go.work`.
 │   ├── helm/               # generic chart for services and web apps, infrastructure charts, values per component and environment
 │   ├── kind/               # local cluster configuration, dev Secrets
 │   ├── envoy/
+│   ├── postgres/           # init scripts: a database and a role per service
 │   └── keycloak/           # realm export
 ├── tests/
 │   └── e2e/                # Playwright scenarios against the whole system

@@ -38,7 +38,7 @@ All data of the stack is in the Postgres volume: the service databases and the `
 
 Two directories are applied only to an empty stack:
 
-- [`postgres/init/`](postgres/init/): Postgres runs the init scripts only on an empty volume;
+- [`deploy/postgres/init/`](../postgres/init/): Postgres runs the init scripts only on an empty volume;
 - [`deploy/keycloak/`](../keycloak/): Keycloak imports the realm only into an empty database (`--import-realm` skips a realm that already exists).
 
 **A change to the realm or to the init scripts → `task compose:reset`; local data is lost. Export your own realm changes first** with `task compose:keycloak:export`, or they are lost too. This includes changes that arrive with `git pull` or a branch switch.
@@ -47,7 +47,7 @@ Two directories are applied only to an empty stack:
 
 ## Postgres
 
-One instance with one database and one user per service ([§6 Data ownership](../../docs/architecture/README.md#6-data-ownership), ADR [0005](../../docs/architecture/adr/0005-database-per-service.md)), and one for Keycloak (ADR [0013](../../docs/architecture/adr/0013-keycloak-persists-to-a-database.md)). The init script [`postgres/init/10-service-databases.sh`](postgres/init/10-service-databases.sh) creates them on the first start with an empty volume:
+One instance with one database and one user per service ([§6 Data ownership](../../docs/architecture/README.md#6-data-ownership), ADR [0005](../../docs/architecture/adr/0005-database-per-service.md)), and one for Keycloak (ADR [0013](../../docs/architecture/adr/0013-keycloak-persists-to-a-database.md)). The init script [`deploy/postgres/init/10-service-databases.sh`](../postgres/init/10-service-databases.sh) creates them on the first start with an empty volume:
 
 - the user and the database have the same name, and the user owns its database;
 - the password comes from `<NAME>_DB_PASSWORD` in `.env`;
