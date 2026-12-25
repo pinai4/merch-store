@@ -42,6 +42,19 @@ The data is in a volume of the cluster: it survives the deletion of the pod and 
 
 The init script in [`deploy/postgres/init/`](../postgres/init/), the same as in compose, runs only on the empty volume. After a change to it, for example the database of a new service, or to a password in `secrets.yaml`, recreate the cluster: `task kind:down`, then `task kind:up`. If the script fails before it has created every database, the pod does not become Ready, and a restart does not run the script again: fix the cause and recreate the cluster.
 
+## Keycloak
+
+One instance in the production mode, from the chart [`deploy/helm/keycloak`](../helm/keycloak). It keeps its data in the `keycloak` database, so install [Postgres](#postgres) first; then, with the same `KUBECONFIG`:
+
+```sh
+.bin/helm upgrade --install keycloak deploy/helm/keycloak --namespace merch-store \
+  --values deploy/helm/values/keycloak/kind.yaml --wait --timeout 5m
+```
+
+On the first start it imports the realm and the dev users of [`deploy/keycloak/`](../keycloak/), the same as in compose; they are described in the [compose README](../compose/README.md#keycloak). The administrator of the admin console is in `secrets.yaml`. Users and signing keys are in the database, so they survive the deletion of the pod.
+
+The import skips a realm that already exists. After a change to the realm, recreate the cluster: `task kind:down`, then `task kind:up`.
+
 ## Switching between compose and Kind
 
 Both need host port 8080, so only one of them runs at a time.

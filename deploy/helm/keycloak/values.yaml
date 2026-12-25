@@ -1,0 +1,46 @@
+# Defaults of the Keycloak chart (docs/architecture/README.md §11, ADR 0008,
+# 0013, 0021). The values of an environment are in ../values/keycloak/.
+# values.schema.json rejects a value the chart does not know.
+#
+# realm/ is a link to deploy/keycloak/, the export compose imports too. It is
+# imported only into an empty database, so a change to it does not restart the
+# pod; it is applied by recreating the database.
+
+image:
+  repository: quay.io/keycloak/keycloak
+  # Change together with the image in deploy/compose/compose.yaml
+  # (docs/process/dependencies.md).
+  tag: 26.8.2
+
+# Public URL of Keycloak, with the scheme and the port, for example
+# http://auth.merch.localhost:8080. Required. The issuer of the tokens starts
+# with it, so it has to agree with deploy/envoy/envoy.yaml.
+hostname: ""
+
+# Imports the dev users of deploy/keycloak/ with the realm. Their passwords are
+# public: for local environments only. Like the realm, it has an effect only on
+# an empty database.
+devUsers: false
+
+database:
+  url: jdbc:postgresql://postgres:5432/keycloak
+  username: keycloak
+
+# Name of the Secret with KEYCLOAK_DB_PASSWORD, KEYCLOAK_ADMIN_USERNAME and
+# KEYCLOAK_ADMIN_PASSWORD. The chart does not create it, and a change to it does
+# not restart the pod. The administrator, of the master realm, is created in an
+# empty database; a later change to the Secret does not change it.
+secret: keycloak
+
+# How long the build and the start of the server may take. The creation or the
+# migration of the database and the import of the realm come after it: until
+# they are done, the pod is only not Ready and is not restarted.
+startupSeconds: 300
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 768Mi
+  limits:
+    # The image gives the Java heap 70% of it.
+    memory: 1536Mi

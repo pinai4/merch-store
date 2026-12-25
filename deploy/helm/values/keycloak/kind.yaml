@@ -1,0 +1,3 @@
+# Keycloak in the local Kind cluster.
+hostname: http://auth.merch.localhost:8080
+devUsers: true

@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "hostname", "devUsers", "database", "secret"],
+  "properties": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1 }
+      }
+    },
+    "hostname": { "type": "string", "pattern": "^https?://[^/]+$" },
+    "devUsers": { "type": "boolean" },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "username"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^jdbc:postgresql://" },
+        "username": { "type": "string", "minLength": 1 }
+      }
+    },
+    "secret": { "type": "string", "minLength": 1 },
+    "startupSeconds": { "type": "integer", "minimum": 5 },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": { "type": "object" },
+        "limits": { "type": "object" }
+      }
+    }
+  }
+}

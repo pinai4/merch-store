@@ -1,0 +1,20 @@
+{{- $realm := .Files.Get "realm/merch-realm.json" }}
+{{- if not $realm }}
+{{- fail "realm/merch-realm.json is missing or empty: realm must be a symbolic link to deploy/keycloak/" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-realm
+  labels:
+    {{- include "keycloak.selectorLabels" . | nindent 4 }}
+    {{- include "keycloak.commonLabels" . | nindent 4 }}
+data:
+  merch-realm.json: {{ $realm | quote }}
+  {{- if .Values.devUsers }}
+  {{- $users := .Files.Glob "realm/merch-users-*.json" }}
+  {{- if not $users }}
+  {{- fail "devUsers is on, but realm/ has no merch-users-*.json" }}
+  {{- end }}
+  {{- $users.AsConfig | nindent 2 }}
+  {{- end }}

@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "keycloak.selectorLabels" . | nindent 4 }}
+    {{- include "keycloak.commonLabels" . | nindent 4 }}
+data:
+  # The database and the user are created by deploy/postgres/init/.
+  KC_DB: postgres
+  KC_DB_URL: {{ .Values.database.url | quote }}
+  KC_DB_USERNAME: {{ .Values.database.username | quote }}
+  # The issuer and every URL Keycloak builds, whatever host a request names.
+  KC_HOSTNAME: {{ .Values.hostname | quote }}
+  # Keycloak is reached through Envoy only, which connects over plain HTTP and
+  # sends the X-Forwarded-* headers. `start` needs HTTP turned on.
+  KC_HTTP_ENABLED: "true"
+  KC_PROXY_HEADERS: xforwarded
+  # One replica has no other instance to share its cache with.
+  KC_CACHE: local
+  # /health/* on the management port, used by the probes.
+  KC_HEALTH_ENABLED: "true"

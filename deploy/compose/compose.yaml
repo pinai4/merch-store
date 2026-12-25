@@ -39,6 +39,8 @@ services:
   # deploy/keycloak/ into it on the first start; see the "Keycloak" section of
   # README.md.
   keycloak:
+    # Change together with image.tag in deploy/helm/keycloak/values.yaml
+    # (docs/process/dependencies.md).
     image: quay.io/keycloak/keycloak:26.8.2
     # --import-realm skips a realm that already exists, so it imports the
     # realm only into an empty database. A realm change from the repository is
