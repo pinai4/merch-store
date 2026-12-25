@@ -49,8 +49,9 @@ Everything else is installed by the tasks or by Go at the version pinned in the 
 | Task | `.tool-versions` (minimum) | by hand, see above; CI with `go install` from `.tool-versions` | Change the version and install it. |
 | Go module dependencies | `go.mod` and `go.sum` of each module (`platform`, `shared`, every service under `services/`) | Go | `go -C <module> get <dependency>@<version>`, then `go -C <module> mod tidy`. Dependabot opens a pull request only for a known vulnerability, see [Updates](#updates). |
 | buf dependencies (googleapis) | [`shared/buf.lock`](../../shared/buf.lock) | buf | `task shared:proto:deps`, then `task shared:proto:gen`. |
-| Docker images of the local stack: Postgres, Keycloak, Envoy | `image:` in [`deploy/compose/compose.yaml`](../../deploy/compose/compose.yaml) | Docker, on `task compose:up` | Change the tag, then `task compose:up` (Postgres: also the test image and the chart, see below; a new major version needs `task compose:reset`). |
+| Docker images of the local stack: Postgres, Keycloak, Envoy | `image:` in [`deploy/compose/compose.yaml`](../../deploy/compose/compose.yaml) | Docker, on `task compose:up` | Change the tag, then `task compose:up` (Postgres: also the test image and the chart, see below; a new major version needs `task compose:reset`. Keycloak: also the chart, see below). |
 | Postgres image of the cluster | `image.tag` in [`deploy/helm/postgres/values.yaml`](../../deploy/helm/postgres/values.yaml) | Kubernetes, when the chart is installed | Together with the compose image, see below. |
+| Keycloak image of the cluster | `image.tag` in [`deploy/helm/keycloak/values.yaml`](../../deploy/helm/keycloak/values.yaml) | Kubernetes, when the chart is installed | Together with the compose image, see below. |
 | Postgres image of the integration tests | `pgtest.Image` in [`platform/testcontainers/pgtest/pgtest.go`](../../platform/testcontainers/pgtest/pgtest.go) | testcontainers | Together with the compose image, see below. |
 | `golang` image of `test:race:docker` and of the build stage of the service images | the `toolchain` directive in `go.work` | Docker | Follows the Go toolchain. |
 | Base image of the Go services: distroless static | `FROM` in [`deploy/docker/go-service.Dockerfile`](../../deploy/docker/go-service.Dockerfile), by digest, because the tag moves | Docker, on `task images` | Take the index digest that `docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot` prints first, replace the one in `FROM`, then `task images`. |
@@ -68,6 +69,12 @@ The integration tests and the cluster run the same Postgres as the local stack. 
 **Rule:** change the three together, in the same pull request. A new major version keeps its data in another directory and does not read the old one, so the Kind cluster is recreated, like the compose stack.
 
 Nothing checks this automatically: the tag changes rarely and by hand, and if they drift apart the tests or the cluster only run on another Postgres version than the stack. A check in `task check` and CI would cost more than it saves.
+
+### The Keycloak image
+
+The cluster runs the same Keycloak as the local stack. The tag is pinned in two places, `image:` of the `keycloak` service in `compose.yaml` and `image.tag` in the values of the Keycloak chart; each carries a comment that points to the other.
+
+**Rule:** change the two together, in the same pull request. A new version migrates the existing database when it starts. Nothing checks this automatically, for the same reasons as for Postgres.
 
 ### The Kind node image
 

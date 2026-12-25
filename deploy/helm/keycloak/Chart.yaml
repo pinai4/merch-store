@@ -1,0 +1,7 @@
+apiVersion: v2
+name: keycloak
+description: Single-replica Keycloak that imports the merch realm into an empty database
+type: application
+# The chart is used only from this repository and is not published, so the
+# version does not change.
+version: 0.1.0
