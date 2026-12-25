@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "port", "probe"],
+  "if": {
+    "properties": { "probe": { "properties": { "type": { "const": "grpc" } } } }
+  },
+  "then": { "properties": { "replicas": { "maximum": 1 } } },
+  "properties": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1 },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "replicas": { "type": "integer", "minimum": 0 },
+    "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["grpc", "http"] },
+        "path": { "type": "string" },
+        "startupSeconds": { "type": "integer", "minimum": 5 }
+      },
+      "if": { "properties": { "type": { "const": "http" } } },
+      "then": { "properties": { "path": { "pattern": "^/" } } }
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "properties": { "SHUTDOWN_TIMEOUT": false }
+    },
+    "secrets": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "shutdown": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "delaySeconds": { "type": "integer", "minimum": 1 },
+        "timeoutSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": { "type": "object" },
+        "limits": { "type": "object" }
+      }
+    },
+    "seed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": { "type": "string" },
+            "tag": { "type": "string" }
+          }
+        }
+      },
+      "if": { "properties": { "enabled": { "const": true } } },
+      "then": {
+        "properties": {
+          "image": {
+            "properties": {
+              "repository": { "minLength": 1 },
+              "tag": { "minLength": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+# Defaults of the generic chart (docs/architecture/README.md §11, ADR 0021).
+# The values of a component are in ../values/<component>/: common.yaml for every
+# environment and one file per environment. How a new service gets its values:
+# docs/architecture/service-template.md, "Deployment".
+#
+# The release has the name of the component, and so do all its resources: Envoy
+# addresses the Service by it. values.schema.json rejects a value the chart does
+# not know.
+
+image:
+  # Both are required.
+  repository: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# A gRPC service runs at most one replica: with more it needs a headless Service,
+# so that Envoy balances requests and not connections, and the chart does not
+# have that option yet (ADR 0021).
+replicas: 1
+
+# Port of the container and of the Service, from the port registry in
+# deploy/compose/README.md. Required. The program has to listen on it: for a Go
+# service, set GRPC_PORT in env to the same number.
+port: 0
+
+probe:
+  # grpc: the gRPC health service. http: GET of `path`. Required.
+  type: ""
+  path: ""
+  # How long a container may take to start, migrations included. The lock of the
+  # migrations makes a second replica wait for the first one, up to 5 minutes.
+  startupSeconds: 300
+
+# Environment variables that are not secret; they go into a ConfigMap, and a
+# change restarts the pods.
+env: {}
+
+# Names of Secrets whose keys become environment variables. The chart does not
+# create them, and a change to one does not restart the pods.
+secrets: []
+
+shutdown:
+  # The container keeps serving this long after the pod is told to stop, while
+  # Envoy and the Service stop sending it new connections.
+  delaySeconds: 5
+  # Passed to the program as SHUTDOWN_TIMEOUT, which every Go service reads; it
+  # must be greater than GRPC_SHUTDOWN_TIMEOUT. The termination grace period is
+  # derived from both numbers.
+  timeoutSeconds: 15
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+# Demo data: a Job that runs the seed image after every install and upgrade,
+# with the variables of `secrets`. For local environments only.
+seed:
+  enabled: false
+  image:
+    # Both are required when the seed is enabled. The pull policy is that of the
+    # service image.
+    repository: ""
+    tag: ""

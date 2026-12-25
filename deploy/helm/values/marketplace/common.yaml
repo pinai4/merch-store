@@ -1,0 +1,22 @@
+# marketplace in every environment. The variables are described in
+# web/marketplace/.env.example.
+image:
+  repository: merch-store/marketplace
+
+port: 3000
+
+probe:
+  type: http
+  path: /api/health
+
+env:
+  AUTH_CLIENT_ID: marketplace
+
+# AUTH_CLIENT_SECRET, SESSION_KEY
+secrets: [marketplace]
+
+resources:
+  requests:
+    memory: 128Mi
+  limits:
+    memory: 512Mi

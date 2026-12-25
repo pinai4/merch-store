@@ -56,6 +56,21 @@ An image is built without the workspace (`GOWORK=off`), from the versions in the
 
 The image has no shell and runs as a non-root user (65532). A service listens on a port above 1023 and does not write files.
 
+## Deployment
+
+The generic chart [`deploy/helm/app`](../../deploy/helm/app) deploys every Go service and web app ([ADR 0021](adr/0021-cluster-deployment.md)). A new service adds only its values, in `deploy/helm/values/<name>/`, like those of `catalog`:
+
+- `common.yaml`: what is the same in every environment: the image repository, the port, the probe type, the names of the Secrets, the variables that do not change;
+- `<environment>.yaml`, now only `kind.yaml`: the image tag, the URLs and the other variables of the environment, and the demo seed, which is enabled for Kind only.
+
+The values and their defaults are described in [`values.yaml`](../../deploy/helm/app/values.yaml) of the chart. The rules it relies on:
+
+- The release has the name of the service, and so has its Kubernetes Service, which Envoy addresses by name. `port` is the one in the [port registry](../../deploy/compose/README.md#ports), and `GRPC_PORT` in `env` is the same number.
+- A variable that holds a secret goes into a Secret named after the service, with the variable names as keys. The values only name it in `secrets`. The seed gets the Secrets and not `env`.
+- The chart sets `SHUTDOWN_TIMEOUT` from `shutdown.timeoutSeconds` and derives the termination grace period from it.
+
+`task helm:check` and the CI job `charts` find the values by their directories, so a new service needs no change there.
+
 ## Layers
 
 - Dependencies point inward: `adapters → usecase → domain`; `app` may import everything.

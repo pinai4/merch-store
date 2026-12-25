@@ -1,0 +1,23 @@
+# Tasks of the Helm charts (docs/architecture/README.md §11, ADR 0021). Included
+# from the root Taskfile as `helm:`, with deploy/helm/ as the working directory:
+# `task helm:check`.
+version: "3"
+
+tasks:
+  tools:check:
+    internal: true
+    preconditions:
+      - sh: test "$("{{.HELM}}" version --short 2>/dev/null | cut -d+ -f1)" = "v{{.HELM_VERSION}}"
+        msg: "helm {{.HELM_VERSION}} (pinned in .tool-versions) is missing or outdated in .bin/. Run: task tools"
+      - sh: test "$("{{.KUBECONFORM}}" -v 2>/dev/null)" = "v{{.KUBECONFORM_VERSION}}"
+        msg: "kubeconform {{.KUBECONFORM_VERSION}} (pinned in .tool-versions) is missing or outdated in .bin/. Run: task tools"
+
+  # The manifests are validated against the Kubernetes version of kubectl, whose
+  # minor version is that of the cluster (docs/process/dependencies.md).
+  check:
+    desc: Lint every chart with the values of every component and environment, render it and validate the manifests with kubeconform (downloads the Kubernetes schemas)
+    deps: [tools:check]
+    cmds:
+      - >-
+        HELM="{{.HELM}}" KUBECONFORM="{{.KUBECONFORM}}"
+        KUBERNETES_VERSION="{{.KUBECTL_VERSION}}" ./check.sh
