@@ -1,0 +1,40 @@
+# Defaults of the Postgres chart (docs/architecture/README.md §11, ADR 0005,
+# 0021). The values of an environment are in ../values/postgres/.
+# values.schema.json rejects a value the chart does not know.
+#
+# init/ is a link to deploy/postgres/init/, the scripts compose runs too. They
+# run once, on the first start with an empty volume, so a change to them does
+# not restart the pod; it is applied by recreating the storage.
+
+image:
+  repository: postgres
+  # Change together with the image in deploy/compose/compose.yaml and
+  # pgtest.Image in platform/testcontainers/pgtest/pgtest.go
+  # (docs/process/dependencies.md).
+  tag: 19.0-alpine
+
+# The databases the init script creates; keep the list equal to the one in the
+# script. The pod gets the password of each from the Secret and does not become
+# Ready while one of them is missing.
+databases: [catalog, keycloak]
+
+# Name of the Secret with POSTGRES_PASSWORD, the password of the superuser, and
+# <NAME>_DB_PASSWORD for every database. The chart does not create it. The
+# passwords are set when the databases are created; a later change to the Secret
+# does not change them.
+secret: postgres
+
+storage:
+  # Size of the volume, for example 1Gi. Required. It cannot be changed in an
+  # installed release.
+  size: ""
+
+# How long a start may take: the init scripts, or the recovery after a crash.
+startupSeconds: 300
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

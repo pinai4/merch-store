@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "postgres.selectorLabels" . | nindent 4 }}
+    {{- include "postgres.commonLabels" . | nindent 4 }}
+spec:
+  # One instance, without replication.
+  replicas: 1
+  serviceName: {{ .Release.Name }}
+  selector:
+    matchLabels:
+      {{- include "postgres.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "postgres.selectorLabels" . | nindent 8 }}
+        {{- include "postgres.commonLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        # The user postgres of the alpine image. The image starts as root by
+        # default, only to change the owner of the data directory.
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      # The image stops with SIGINT, a fast shutdown that ends open sessions and
+      # writes a checkpoint.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          # Every key by name: the container does not start while one is missing.
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secret }}
+                  key: POSTGRES_PASSWORD
+            {{- range .Values.databases }}
+            - name: {{ upper . }}_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.secret }}
+                  key: {{ upper . }}_DB_PASSWORD
+            {{- end }}
+          startupProbe:
+            # Connects to every database over TCP. While the init scripts run,
+            # the server listens only on the Unix socket. And when a script
+            # fails, the image does not run it again after a restart: the server
+            # then starts without the databases, which only this probe notices.
+            exec:
+              command:
+                - bash
+                - -c
+                - |
+                  for name in "$@"; do
+                    PGPASSWORD="$POSTGRES_PASSWORD" PGCONNECT_TIMEOUT=2 psql \
+                      --no-psqlrc -h 127.0.0.1 -U postgres -d "$name" -qAtc 'SELECT 1' >/dev/null || exit 1
+                  done
+                - startup-probe
+                {{- toYaml .Values.databases | nindent 16 }}
+            periodSeconds: 2
+            timeoutSeconds: 10
+            failureThreshold: {{ div (add .Values.startupSeconds 1) 2 }}
+          readinessProbe:
+            exec:
+              command: [pg_isready, -q, -h, 127.0.0.1, -U, postgres, -d, postgres]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            # Only the port: a server that recovers after a crash rejects
+            # connections, and a restart would begin the recovery again.
+            tcpSocket:
+              port: postgres
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            # The data directory is <major version>/docker inside it.
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: init
+          configMap:
+            name: {{ .Release.Name }}-init
+            # Executable, as in the repository: the image runs an executable
+            # script as a program and reads any other into its own shell.
+            defaultMode: 0555
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  # The volume outlives the pod and the release.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: {{ .Values.storage.size }}

@@ -14,7 +14,8 @@ import (
 // Image is the Postgres image of the integration tests: the one [Pool] starts,
 // and the one tests that need a database without migrations start themselves.
 // It is the only copy of the tag in Go code. Keep it equal to the image of the
-// postgres service in deploy/compose/compose.yaml and change both together
+// postgres service in deploy/compose/compose.yaml and to image.tag in
+// deploy/helm/postgres/values.yaml, and change the three together
 // (docs/process/dependencies.md).
 const Image = "postgres:19.0-alpine"
 

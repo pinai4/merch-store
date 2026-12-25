@@ -24,6 +24,24 @@ From the repository root:
 
 A change to `cluster.yaml` or to the rewrite reaches an existing cluster only by recreating it: `task kind:down`, then `task kind:up`.
 
+## Secrets
+
+[`secrets.yaml`](secrets.yaml) holds the dev Secrets of the cluster. The values are public and for local use only. The charts refer to the Secrets by name, so apply the file before installing a chart.
+
+## Postgres
+
+One instance with a database and a role per service and for Keycloak, from the chart [`deploy/helm/postgres`](../helm/postgres). To install it, from the repository root with `KUBECONFIG` set as in [kubectl](#kubectl):
+
+```sh
+.bin/kubectl apply -f deploy/kind/secrets.yaml
+.bin/helm upgrade --install postgres deploy/helm/postgres --namespace merch-store \
+  --values deploy/helm/values/postgres/kind.yaml --wait --timeout 5m
+```
+
+The data is in a volume of the cluster: it survives the deletion of the pod and an upgrade of the release, and is lost with `task kind:down`.
+
+The init script in [`deploy/postgres/init/`](../postgres/init/), the same as in compose, runs only on the empty volume. After a change to it, for example the database of a new service, or to a password in `secrets.yaml`, recreate the cluster: `task kind:down`, then `task kind:up`. If the script fails before it has created every database, the pod does not become Ready, and a restart does not run the script again: fix the cause and recreate the cluster.
+
 ## Switching between compose and Kind
 
 Both need host port 8080, so only one of them runs at a time.
