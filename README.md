@@ -77,6 +77,16 @@ task web:browser:install   # download its Chromium into ~/.cache/ms-playwright
 task web:browser:show      # watch the running browser sessions live
 ```
 
+### Local cluster
+
+The whole system, with the services and web apps in containers, runs in a local Kind cluster at the same URLs. It needs host port 8080, so stop the compose stack first. Setup, logs and applying changes: [`deploy/kind/README.md`](deploy/kind/README.md).
+
+```sh
+task kind:up           # create the cluster
+task kind:deploy       # build the images and deploy everything; again after a change
+task kind:down         # delete the cluster and its data
+```
+
 ### Editor setup
 
 Integration tests carry the build tag `integration` ([§12](docs/architecture/README.md#12-development-process)). Without the tag the editor's Go tooling ignores these files: no completion, no diagnostics. Enable it once in your editor; the settings are not committed.
@@ -96,6 +106,7 @@ Integration tests carry the build tag `integration` ([§12](docs/architecture/RE
 - [Architecture](docs/architecture/README.md)
 - [Architecture decisions](docs/architecture/adr/README.md)
 - [Local compose stack](deploy/compose/README.md)
+- [Local Kind cluster](deploy/kind/README.md)
 - [Developer dependencies](docs/process/dependencies.md)
 - [Issue tracker conventions](docs/process/issue-tracker.md)
 - [Working with AI agents](docs/agents/README.md)

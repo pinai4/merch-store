@@ -6,6 +6,18 @@ A Kubernetes cluster in Docker that serves the same public URLs as the [compose 
 
 The tools installed on the host are listed in [`docs/process/dependencies.md`](../../docs/process/dependencies.md#installed-by-hand). `task tools` checks them and installs kind, kubectl, Helm and kubeconform into `.bin/` at the versions pinned in [`.tool-versions`](../../.tool-versions).
 
+## First start
+
+From the repository root, with the compose stack stopped (`task compose:down`):
+
+```sh
+task tools         # once, and after a version changes in .tool-versions
+task kind:up       # create the cluster
+task kind:deploy   # build the images and deploy everything
+```
+
+Then open `http://merch.localhost:8080` and log in as `customer` with the password `customer`; the other users are in the [compose README](../compose/README.md#dev-users). The first deployment also downloads the public images. The local configuration of compose and of the services (`.env`) is not used.
+
 ## Tasks
 
 From the repository root:
@@ -13,6 +25,7 @@ From the repository root:
 | Task | What it does |
 |---|---|
 | `task kind:up` | Creates the cluster and returns when its node is Ready. Does nothing when the cluster is running; starts it, with its data, when its node is stopped, for example after a restart of Docker. Fails with a message when host port 8080 is taken. If the setup fails halfway, the unfinished cluster is deleted. |
+| `task kind:deploy` | Builds the images from the working tree and installs or upgrades every component. Run it again after any change; see [Deployment](#deployment). |
 | `task kind:down` | Deletes the cluster **and all its data**. |
 
 ## What the cluster has
@@ -24,57 +37,46 @@ From the repository root:
 
 A change to `cluster.yaml` or to the rewrite reaches an existing cluster only by recreating it: `task kind:down`, then `task kind:up`.
 
-## Secrets
+## Deployment
 
-[`secrets.yaml`](secrets.yaml) holds the dev Secrets of the cluster. The values are public and for local use only. The charts refer to the Secrets by name, so apply the file before installing a chart.
+[`deploy.sh`](deploy.sh), run by `task kind:deploy`, applies [`secrets.yaml`](secrets.yaml) and then installs one Helm release per component, each after the ones it needs: `postgres`, `keycloak`, `catalog` with its demo products, `envoy`, `marketplace`. It waits until a component is ready before the next one, and stops at the first that fails.
 
-## Postgres
+An image built from the working tree gets a tag made from its content. So a pod restarts only when its image or its configuration changed, and a deployment without changes restarts nothing. The demo seed is a Job that runs on every deployment; its new pod, which ends as `Completed`, is not a restart. After the build cache of Docker is cleared, a rebuilt image gets a new tag even without a change, and its pod restarts once.
 
-One instance with a database and a role per service and for Keycloak, from the chart [`deploy/helm/postgres`](../helm/postgres). To install it, from the repository root with `KUBECONFIG` set as in [kubectl](#kubectl):
+What a change needs:
 
-```sh
-.bin/kubectl apply -f deploy/kind/secrets.yaml
-.bin/helm upgrade --install postgres deploy/helm/postgres --namespace merch-store \
-  --values deploy/helm/values/postgres/kind.yaml --wait --timeout 5m
-```
+| Change | How to apply it |
+|---|---|
+| Code, `deploy/envoy/envoy.yaml`, the descriptor set, a chart or its values | `task kind:deploy` |
+| A value in `secrets.yaml` of `catalog` or `marketplace` | `task kind:deploy`, then [restart the component](#restarting-a-component): the charts restart pods only when a ConfigMap changes |
+| The realm or the dev users in [`deploy/keycloak/`](../keycloak/), the init script in [`deploy/postgres/init/`](../postgres/init/), a password of `postgres` or `keycloak` in `secrets.yaml` | Recreate the cluster: `task kind:down`, `task kind:up`, `task kind:deploy`. They are used only when the storage is empty |
+| `cluster.yaml` or the DNS rewrite in `up.sh` | Recreate the cluster in the same way |
 
-The data is in a volume of the cluster: it survives the deletion of the pod and an upgrade of the release, and is lost with `task kind:down`.
+If the init script of Postgres fails before it has created every database, the pod does not become Ready, and a restart does not run the script again: fix the cause and recreate the cluster.
 
-The init script in [`deploy/postgres/init/`](../postgres/init/), the same as in compose, runs only on the empty volume. After a change to it, for example the database of a new service, or to a password in `secrets.yaml`, recreate the cluster: `task kind:down`, then `task kind:up`. If the script fails before it has created every database, the pod does not become Ready, and a restart does not run the script again: fix the cause and recreate the cluster.
+### What survives
 
-## Keycloak
+The databases are in a volume of the cluster: the products, the Keycloak users and signing keys. They survive `task kind:deploy`, the deletion of a pod and a stop of the cluster, and are lost with `task kind:down`. The seed adds the demo products that are missing and does not change existing rows.
 
-One instance in the production mode, from the chart [`deploy/helm/keycloak`](../helm/keycloak). It keeps its data in the `keycloak` database, so install [Postgres](#postgres) first; then, with the same `KUBECONFIG`:
+### Secrets
 
-```sh
-.bin/helm upgrade --install keycloak deploy/helm/keycloak --namespace merch-store \
-  --values deploy/helm/values/keycloak/kind.yaml --wait --timeout 5m
-```
+`secrets.yaml` holds the dev Secrets of the cluster, one per component. The values are public and for local use only. The charts refer to the Secrets by name.
 
-On the first start it imports the realm and the dev users of [`deploy/keycloak/`](../keycloak/), the same as in compose; they are described in the [compose README](../compose/README.md#keycloak). The administrator of the admin console is in `secrets.yaml`. Users and signing keys are in the database, so they survive the deletion of the pod.
+### Old images
 
-The import skips a realm that already exists. After a change to the realm, recreate the cluster: `task kind:down`, then `task kind:up`.
-
-## Envoy
-
-The gateway and the only entry point of the cluster, from the chart [`deploy/helm/envoy`](../helm/envoy). With the same `KUBECONFIG`:
+Every changed image adds a tag to Docker on the host and to the node. `task kind:down` removes those of the node. To remove the ones on the host, except the latest build:
 
 ```sh
-.bin/helm upgrade --install envoy deploy/helm/envoy --namespace merch-store \
-  --values deploy/helm/values/envoy/kind.yaml --wait --timeout 5m
+docker image ls 'merch-store/*' --format '{{.Repository}}:{{.Tag}}' | grep -v ':dev$' | xargs -r docker image rm
 ```
-
-It becomes Ready without its upstreams and answers 503 for one that is not installed. The release has to be named `envoy`: the DNS rewrite names its Service.
-
-The configuration is [`deploy/envoy/envoy.yaml`](../envoy/envoy.yaml) and the descriptor set `shared/gen/descriptor/merch.binpb`, the same files as in compose. After a change to either, run the command again: it restarts the pod, and without a change the pod keeps running.
 
 ## Switching between compose and Kind
 
 Both need host port 8080, so only one of them runs at a time.
 
 ```sh
-task compose:down && task kind:up     # the data of compose is kept
-task kind:down && task compose:up     # the data of the Kind cluster is lost
+task compose:down && task kind:up && task kind:deploy   # the data of compose is kept
+task kind:down && task compose:up                       # the data of the Kind cluster is lost
 ```
 
 ## kubectl
@@ -90,4 +92,21 @@ If the file is lost while the cluster exists, write it again:
 
 ```sh
 .bin/kind export kubeconfig --name merch-store --kubeconfig deploy/kind/.kubeconfig
+```
+
+### Logs
+
+```sh
+.bin/kubectl -n merch-store logs deployment/catalog --follow   # also keycloak, envoy, marketplace
+.bin/kubectl -n merch-store logs statefulset/postgres
+.bin/kubectl -n merch-store logs job/catalog-seed              # the last run of the seed
+.bin/kubectl -n merch-store logs deployment/catalog --previous # the container before a restart
+.bin/kubectl -n merch-store describe pod -l app.kubernetes.io/name=catalog   # why a pod does not start
+```
+
+### Restarting a component
+
+```sh
+.bin/kubectl -n merch-store rollout restart deployment/marketplace
+.bin/kubectl -n merch-store rollout status deployment/marketplace
 ```

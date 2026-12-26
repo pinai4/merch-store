@@ -69,6 +69,8 @@ The values and their defaults are described in [`values.yaml`](../../deploy/helm
 - A variable that holds a secret goes into a Secret named after the service, with the variable names as keys. The values only name it in `secrets`. The seed gets the Secrets and not `env`.
 - The chart sets `SHUTDOWN_TIMEOUT` from `shutdown.timeoutSeconds` and derives the termination grace period from it.
 
+For the local Kind cluster ([`deploy/kind/`](../../deploy/kind)), add the Secret of the service to `secrets.yaml` and a line `app <name>` to `deploy.sh`, after the components it needs. A service with a database also needs the steps in the header of [`10-service-databases.sh`](../../deploy/postgres/init/10-service-databases.sh); they end with recreating the cluster, because the script runs only on an empty volume. `task kind:deploy` replaces the image tags of `kind.yaml` with ones made from the content of the images.
+
 `task helm:check` and the CI job `charts` find the values by their directories, so a new service needs no change there.
 
 ## Layers

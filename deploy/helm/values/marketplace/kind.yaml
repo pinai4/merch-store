@@ -1,6 +1,7 @@
 # marketplace in the local Kind cluster. The URLs are the public ones: a DNS
 # rewrite in the cluster sends their hosts to Envoy (deploy/kind/README.md).
 image:
+  # `task kind:deploy` replaces it with a tag made from the content of the image.
   tag: dev
   # The image is built locally and loaded into the cluster; a missing one must
   # not be looked up in a public registry.
