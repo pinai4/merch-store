@@ -1,0 +1,24 @@
+# Defaults of the Envoy chart (docs/architecture/README.md §5.1 and §11, ADR
+# 0004, 0012, 0021). The values of an environment are in ../values/envoy/.
+# values.schema.json rejects a value the chart does not know.
+#
+# envoy.yaml and merch.binpb are links to deploy/envoy/envoy.yaml and
+# shared/gen/descriptor/merch.binpb, the files compose mounts too. A change to
+# either restarts the pod on the next upgrade of the release.
+
+image:
+  repository: envoyproxy/envoy
+  # Change together with the image in deploy/compose/compose.yaml
+  # (docs/process/dependencies.md).
+  tag: v1.40.2
+
+service:
+  # ClusterIP or NodePort. NodePort also needs nodePort, the port on the node.
+  type: ClusterIP
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi

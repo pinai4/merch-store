@@ -1,0 +1,19 @@
+{{- $config := .Files.Get "envoy.yaml" }}
+{{- if not $config }}
+{{- fail "envoy.yaml is missing or empty: it must be a symbolic link to deploy/envoy/envoy.yaml" }}
+{{- end }}
+{{- $descriptor := .Files.Get "merch.binpb" }}
+{{- if not $descriptor }}
+{{- fail "merch.binpb is missing or empty: it must be a symbolic link to shared/gen/descriptor/merch.binpb" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "envoy.selectorLabels" . | nindent 4 }}
+    {{- include "envoy.commonLabels" . | nindent 4 }}
+data:
+  envoy.yaml: {{ $config | quote }}
+binaryData:
+  merch.binpb: {{ $descriptor | b64enc }}

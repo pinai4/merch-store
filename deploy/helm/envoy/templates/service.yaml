@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "envoy.selectorLabels" . | nindent 4 }}
+    {{- include "envoy.commonLabels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "envoy.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      # The port of the public URLs: pods reach this Service by them too.
+      port: 8080
+      targetPort: http
+      {{- with .Values.service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}

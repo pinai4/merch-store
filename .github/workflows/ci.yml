@@ -101,7 +101,7 @@ jobs:
           envoy_pattern='^(deploy/envoy/|deploy/compose/|shared/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
           # The charts and their values, the files outside deploy/helm/ that a
           # chart links to, and the files that define how they are checked.
-          charts_pattern='^(deploy/helm/|deploy/postgres/|deploy/keycloak/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          charts_pattern='^(deploy/helm/|deploy/postgres/|deploy/keycloak/|deploy/envoy/|shared/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
           # What every service image is built from, and the files that define
           # how it is built. A change under services/<name>/ selects only the
           # image of that service.
