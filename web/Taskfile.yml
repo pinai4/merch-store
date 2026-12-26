@@ -66,13 +66,14 @@ tasks:
     cmds:
       - pnpm build
 
-  # Node.js runs inside the image, so the host needs only Docker.
+  # Node.js runs inside the image, so the host needs only Docker. Without the
+  # provenance attestation for the same reason as `task images`.
   image:
     desc: Build the container image of the marketplace, merch-store/marketplace:dev, from the working tree (needs Docker)
     deps: [":docker:check"]
     cmds:
       - >-
-        docker build
+        docker build --provenance=false
         --file "{{.ROOT_DIR}}/deploy/docker/marketplace.Dockerfile"
         --build-arg NODE_VERSION="{{.NODE_VERSION}}"
         --tag merch-store/marketplace:dev

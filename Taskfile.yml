@@ -361,7 +361,9 @@ tasks:
 
   # Builds merch-store/<service>:dev and, when the service has cmd/seed,
   # merch-store/<service>-seed:dev: two images, so that the image of a service
-  # never holds demo data (ADR 0021).
+  # never holds demo data (ADR 0021). Without the provenance attestation, which
+  # holds the time of the build: with it, every build gives an unchanged image a
+  # new ID, and `task kind:deploy` tags the images by their ID.
   images:
     desc: Build the container images of every Go service, and of its demo seed if it has one, from the working tree; accepts SERVICES
     deps: [docker:check]
@@ -370,7 +372,7 @@ tasks:
         cmd: |
           set -eu
           build() {
-            docker build \
+            docker build --provenance=false \
               --file "{{.ROOT_DIR}}/deploy/docker/go-service.Dockerfile" \
               --build-arg GO_VERSION="{{.GO_VERSION}}" \
               --build-arg SERVICE="{{.ITEM}}" \

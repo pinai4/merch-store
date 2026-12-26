@@ -395,7 +395,7 @@ Monorepo with independent Go modules tied together by `go.work`.
 │   ├── compose/            # infrastructure for local development
 │   ├── docker/             # Dockerfiles of the Go services and of the marketplace
 │   ├── helm/               # generic chart for services and web apps, infrastructure charts, values per component and environment
-│   ├── kind/               # local cluster configuration, dev Secrets
+│   ├── kind/               # local cluster configuration, deploy script, dev Secrets
 │   ├── envoy/
 │   ├── postgres/           # init scripts: a database and a role per service
 │   └── keycloak/           # realm export
@@ -465,6 +465,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 - A gRPC service has a ClusterIP Service while it runs one replica and a headless one with two or more, so that Envoy balances per request; services that call it directly also use the `round_robin` policy (ADR 0021).
 - One generic Helm chart for Go services and web apps with values per component and per environment. Every component is a release of its own, all in one namespace, without an umbrella chart (ADR 0021).
 - One Dockerfile builds all Go services, another one the marketplace: the standalone server of Next.js on the `slim` Node.js image. An image is the same for every environment; the demo seed is a separate image, run as a Helm hook in Kind only. Kind uses images built locally from the working tree (ADR 0021).
+- `task kind:deploy` builds the images, tags each with a part of its ID, which depends on its content, and installs the releases in the order of their dependencies: Postgres, Keycloak, the services, Envoy, the web apps. A pod restarts only when its image or its ConfigMap changed.
 - A migration is compatible with the previous version of its service, which keeps running during a rolling update (ADR 0021).
 - Infrastructure uses simple single-replica charts (Kafka in KRaft mode). In production these would be managed services or operators.
 - Keycloak runs in the production mode (`start`) in the cluster and in the development mode (`start-dev`) in compose, with the same realm files. The dev users are a separate file, which the chart mounts only when the values of the environment ask for it, as those of Kind do (ADR 0021).

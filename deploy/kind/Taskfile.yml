@@ -27,6 +27,30 @@ tasks:
         KIND="{{.KIND}}" KUBECTL="{{.KUBECTL}}" KIND_CLUSTER="{{.KIND_CLUSTER}}"
         KUBECONFIG="{{.TASKFILE_DIR}}/.kubeconfig" ./up.sh
 
+  helm:check:
+    internal: true
+    preconditions:
+      - sh: test "$("{{.HELM}}" version --short 2>/dev/null | cut -d+ -f1)" = "v{{.HELM_VERSION}}"
+        msg: "helm {{.HELM_VERSION}} (pinned in .tool-versions) is missing or outdated in .bin/. Run: task tools"
+
+  # The cluster is checked before the images are built, so that a missing one is
+  # reported at once.
+  deploy:
+    desc: Build the images from the working tree and deploy the whole system to the local Kind cluster; restarts only what changed
+    deps: [":docker:check", tools:check, helm:check]
+    vars:
+      DEPLOY: >-
+        KIND="{{.KIND}}" KUBECTL="{{.KUBECTL}}" HELM="{{.HELM}}" KIND_CLUSTER="{{.KIND_CLUSTER}}"
+        KUBECONFIG="{{.TASKFILE_DIR}}/.kubeconfig" ./deploy.sh
+    cmds:
+      - "{{.DEPLOY}} check"
+      - task: build
+      - "{{.DEPLOY}}"
+
+  build:
+    internal: true
+    deps: [":images", ":web:image"]
+
   down:
     desc: Delete the local Kind cluster and all its data
     deps: [":docker:check", tools:check]

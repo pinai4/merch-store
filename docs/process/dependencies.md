@@ -10,7 +10,7 @@ The only tools a developer installs. `task doctor` checks them and reports every
 |---|---|---|---|
 | Go | 1.21, any later release | every Go task; installs Task and actionlint | present, loads `go.work` |
 | [Task](https://taskfile.dev) | 3.x, the version of `task` in [`.tool-versions`](../../.tool-versions) | every task | version |
-| Docker, with a running daemon | 23.0 (BuildKit by default, for `images` and `web:image`) | `test:race:docker`, integration tests (testcontainers), `images`, `web:image`, every `compose:` and `kind:` task | present, daemon reachable |
+| Docker, with a running daemon | 23.0 (BuildKit by default, for `images`, `web:image` and `kind:deploy`) | `test:race:docker`, integration tests (testcontainers), `images`, `web:image`, every `compose:` and `kind:` task | present, daemon reachable |
 | Docker Compose plugin (`docker compose`) | 2.17 (`--wait-timeout` of `compose:up`) | every `compose:` task | version |
 | curl | 7.76 (`--fail-with-body` of `compose:token`) | `tools:install`, `compose:token`, `kind:up` | present |
 | jq | 1.6 (`walk` of `compose:keycloak:export`) | `compose:keycloak:export`, `kind:up` | present |
