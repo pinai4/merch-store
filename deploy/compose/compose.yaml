@@ -88,6 +88,8 @@ services:
   # cluster; see deploy/envoy/envoy.yaml and the "Envoy gateway" section of
   # README.md.
   envoy:
+    # Change together with image.tag in deploy/helm/envoy/values.yaml
+    # (docs/process/dependencies.md).
     image: envoyproxy/envoy:v1.40.2
     command: ["envoy", "-c", "/etc/envoy/envoy.yaml"]
     ports:

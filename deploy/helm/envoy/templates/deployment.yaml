@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "envoy.selectorLabels" . | nindent 4 }}
+    {{- include "envoy.commonLabels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "envoy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "envoy.selectorLabels" . | nindent 8 }}
+        {{- include "envoy.commonLabels" . | nindent 8 }}
+      annotations:
+        # Restarts the pod when the configuration or the descriptor set changes:
+        # Envoy reads both only when it starts.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        # The user envoy of the image. The image starts as root by default, and
+        # its entrypoint changes to this user.
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      # The pause before the stop and a margin.
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: envoy
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          # Without --concurrency Envoy starts a worker thread for every CPU of
+          # the node, whatever the resources of the pod are.
+          command: [envoy, -c, /etc/envoy/envoy.yaml, --concurrency, "2"]
+          ports:
+            - name: http
+              containerPort: 8080
+          # /ready of the admin interface, which listens on 127.0.0.1 only, so
+          # the kubelet cannot call it itself. The image has bash but no curl or
+          # wget. It reports Envoy alone: an upstream that is down does not make
+          # the gateway unready.
+          startupProbe:
+            exec: &ready
+              command:
+                - bash
+                - -c
+                - >-
+                  exec 3<>/dev/tcp/127.0.0.1/9901 &&
+                  printf 'GET /ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+                  head -n1 <&3 | grep -q ' 200 '
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            exec: *ready
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            exec: *ready
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              # Envoy exits at once on SIGTERM. It keeps serving this long, while
+              # the Service stops sending it new connections.
+              sleep:
+                seconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            # The paths of compose; envoy.yaml names the one of the descriptor
+            # set.
+            - name: config
+              mountPath: /etc/envoy
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ .Release.Name }}
+            items:
+              - key: envoy.yaml
+                path: envoy.yaml
+              - key: merch.binpb
+                path: proto/merch.binpb

@@ -1,0 +1,5 @@
+# Envoy in the local Kind cluster.
+service:
+  type: NodePort
+  # Mapped to host port 8080 in deploy/kind/cluster.yaml.
+  nodePort: 30080

@@ -55,6 +55,19 @@ On the first start it imports the realm and the dev users of [`deploy/keycloak/`
 
 The import skips a realm that already exists. After a change to the realm, recreate the cluster: `task kind:down`, then `task kind:up`.
 
+## Envoy
+
+The gateway and the only entry point of the cluster, from the chart [`deploy/helm/envoy`](../helm/envoy). With the same `KUBECONFIG`:
+
+```sh
+.bin/helm upgrade --install envoy deploy/helm/envoy --namespace merch-store \
+  --values deploy/helm/values/envoy/kind.yaml --wait --timeout 5m
+```
+
+It becomes Ready without its upstreams and answers 503 for one that is not installed. The release has to be named `envoy`: the DNS rewrite names its Service.
+
+The configuration is [`deploy/envoy/envoy.yaml`](../envoy/envoy.yaml) and the descriptor set `shared/gen/descriptor/merch.binpb`, the same files as in compose. After a change to either, run the command again: it restarts the pod, and without a change the pod keeps running.
+
 ## Switching between compose and Kind
 
 Both need host port 8080, so only one of them runs at a time.

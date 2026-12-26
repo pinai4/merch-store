@@ -1,0 +1,7 @@
+apiVersion: v2
+name: envoy
+description: Single-replica Envoy gateway with a static configuration and the descriptor set
+type: application
+# The chart is used only from this repository and is not published, so the
+# version does not change.
+version: 0.1.0
