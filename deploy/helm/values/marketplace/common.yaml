@@ -10,7 +10,7 @@ probe:
   path: /api/health
 
 env:
-  AUTH_CLIENT_ID: marketplace
+  AUTH_CLIENT_ID: wrong-client
 
 # AUTH_CLIENT_SECRET, SESSION_KEY
 secrets: [marketplace]
