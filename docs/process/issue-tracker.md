@@ -66,6 +66,7 @@ Work is planned and tracked in this repository's GitHub Issues and in the projec
 | `area: catalog` | `catalog` service |
 | `area: web` | Next.js apps and web packages |
 | `area: deploy` | compose, Envoy, Keycloak, Helm, Kind |
+| `area: e2e` | End-to-end tests in `tests/e2e/` |
 
 When a new service gets its first issue, add `area: <service>` (see [Tracker setup](#tracker-setup)). `area:` labels follow the `CODEOWNERS` areas. GitHub's default labels are kept.
 
@@ -190,6 +191,7 @@ Created with `gh label create "<name>" --color <colour> --description "<descript
 | `area: catalog` | `0E8A16` | catalog service |
 | `area: web` | `D4C5F9` | Next.js apps and web packages |
 | `area: deploy` | `C2E0C6` | compose, Envoy, Keycloak, Helm, Kind |
+| `area: e2e` | `FEF2C0` | End-to-end tests in tests/e2e/ |
 
 ### Milestones
 
