@@ -1,0 +1,146 @@
+# End-to-end scenario on a Kind cluster (docs/architecture/README.md §12).
+#
+# Runs the commands a developer runs: `task kind:up`, `task kind:deploy`, which
+# builds the images from the commit and publishes nothing, and `task e2e`. A
+# workflow of its own, because it is much heavier than the jobs of ci.yml and
+# can be switched to manual runs without touching them.
+#
+# It is not a required check: with a `paths` filter it does not run for every
+# pull request, and a required check that never runs stays pending.
+#
+# Neither the image layers nor the browser are cached. Restoring the browser
+# takes about as long as its download, so Playwright does not recommend it.
+#
+# After a failure the run has two artifacts, kept for 7 days: the Playwright
+# report, when the scenario ran, and the state and logs of the cluster, when it
+# exists: `task kind:up` deletes a cluster that it could not set up.
+#
+# Versions come from the repository, as in ci.yml.
+name: e2e
+
+on:
+  pull_request:
+    # Everything that can change the deployed system or the test, and the files
+    # that define the build and the tools.
+    paths: &paths
+      - "services/**"
+      - "platform/**"
+      - "shared/**"
+      - "web/**"
+      - "deploy/**"
+      - "tests/e2e/**"
+      - "Taskfile.yml"
+      - ".tool-versions"
+      - "go.work"
+      - ".dockerignore"
+      - ".github/workflows/e2e.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# As in ci.yml: a new push to a pull request cancels the superseded run, and
+# every commit on main keeps its own result.
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    # Longer than the 10 minutes that deploy.sh waits for a component: a job
+    # that times out is cancelled, and the steps for a failure do not run.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Before setup-node, whose pnpm cache needs pnpm on the PATH.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: tests/e2e/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: tests/e2e/pnpm-lock.yaml
+
+      # task is built with `go install`; the images are built with the Go of
+      # their base image.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      - name: Install kind, kubectl and Helm
+        run: task tools:install:kind tools:install:kubectl tools:install:helm
+
+      - name: Install the test dependencies
+        run: task e2e:install:deps
+
+      # The scenario runs headless, so the full browser is not needed.
+      - name: Install Chromium
+        run: task e2e:install:browser -- --with-deps --only-shell
+
+      - name: Create the cluster
+        run: task kind:up
+
+      - name: Deploy
+        run: task kind:deploy
+
+      - name: Run the scenario
+        run: task e2e
+
+      # Collects what it can: a command that fails does not stop the others.
+      - name: Collect the cluster logs
+        if: failure()
+        env:
+          KUBECONFIG: ${{ github.workspace }}/deploy/kind/.kubeconfig
+          OUT: ${{ runner.temp }}/cluster-logs
+        run: |
+          set +e
+          # Not the kubeconfig: that file stays when the cluster is deleted.
+          if ! .bin/kind get clusters --quiet | grep -qxF merch-store; then
+            echo "There is no cluster to collect logs from."
+            exit 0
+          fi
+          kubectl=.bin/kubectl
+          mkdir -p "$OUT"
+          "$kubectl" get pods --all-namespaces -o wide > "$OUT/pods.txt" 2>&1
+          "$kubectl" get events --all-namespaces --sort-by=.lastTimestamp > "$OUT/events.txt" 2>&1
+          "$kubectl" -n merch-store describe pods > "$OUT/describe-pods.txt" 2>&1
+          for pod in $("$kubectl" -n merch-store get pods -o name); do
+            name=${pod#pod/}
+            "$kubectl" -n merch-store logs "$pod" --all-containers > "$OUT/$name.log" 2>&1
+            # The container before a restart; most pods have none.
+            "$kubectl" -n merch-store logs "$pod" --all-containers --previous > "$OUT/$name.previous.log" 2>/dev/null ||
+              rm -f "$OUT/$name.previous.log"
+          done
+          cat "$OUT/pods.txt"
+
+      - name: Upload the cluster logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cluster-logs
+          path: ${{ runner.temp }}/cluster-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: tests/e2e/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

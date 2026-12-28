@@ -31,11 +31,13 @@ tasks:
     cmds:
       - pnpm install --frozen-lockfile
 
+  # The arguments after `--` go to `playwright install`. CI passes --with-deps,
+  # which installs system libraries and needs root, and --only-shell.
   install:browser:
-    desc: Download the Chromium build that the pinned Playwright needs, into ~/.cache/ms-playwright
+    desc: Download the Chromium build that the pinned Playwright needs, into ~/.cache/ms-playwright; accepts arguments of playwright install
     deps: [installed:check]
     cmds:
-      - pnpm exec playwright install chromium
+      - pnpm exec playwright install {{.CLI_ARGS}} chromium
 
   # Needs neither the cluster nor the browser.
   lint:

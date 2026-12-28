@@ -45,6 +45,13 @@ pnpm exec playwright show-report
 
 The next run replaces the report.
 
+## In CI
+
+The workflow [`e2e`](../../.github/workflows/e2e.yml) runs the same tasks on a new Kind cluster in GitHub Actions; when it runs is in [§12](../../docs/architecture/README.md#12-development-process). A failed run has two artifacts at the bottom of its summary page, kept for 7 days:
+
+- `playwright-report`, when the scenario ran. Unpack it and open it with `pnpm exec playwright show-report <directory>`.
+- `cluster-logs`, when the cluster was created: the list and the description of the pods, the cluster events and the log of every pod.
+
 ## Add steps
 
 [`purchase.spec.js`](purchase.spec.js) is one growing purchase scenario; which phase adds what is in [§13](../../docs/architecture/README.md#13-implementation-phases).
