@@ -1,0 +1,4 @@
+# Generated or installed by tools.
+pnpm-lock.yaml
+playwright-report/
+test-results/

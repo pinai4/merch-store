@@ -12,11 +12,11 @@ The only tools a developer installs. `task doctor` checks them and reports every
 | [Task](https://taskfile.dev) | 3.x, the version of `task` in [`.tool-versions`](../../.tool-versions) | every task | version |
 | Docker, with a running daemon | 23.0 (BuildKit by default, for `images`, `web:image` and `kind:deploy`) | `test:race:docker`, integration tests (testcontainers), `images`, `web:image`, every `compose:` and `kind:` task | present, daemon reachable |
 | Docker Compose plugin (`docker compose`) | 2.17 (`--wait-timeout` of `compose:up`) | every `compose:` task | version |
-| curl | 7.76 (`--fail-with-body` of `compose:token`) | `tools:install`, `compose:token`, `kind:up` | present |
+| curl | 7.76 (`--fail-with-body` of `compose:token`) | `tools:install`, `compose:token`, `kind:up`, `e2e` | present |
 | jq | 1.6 (`walk` of `compose:keycloak:export`) | `compose:keycloak:export`, `kind:up` | present |
 | Git | — | the repository; `shared:proto:breaking` reads `.git` | no |
-| Node.js | the major version of [`web/.nvmrc`](../../web/.nvmrc) | every `web:` task | present; the `web:` tasks check the major version |
-| pnpm | 10.0, the first release that switches to the version of `packageManager` by default | every `web:` task | present |
+| Node.js | the major version of [`web/.nvmrc`](../../web/.nvmrc) | every `web:` and `e2e:` task | present; the `web:` and `e2e:` tasks check the major version |
+| pnpm | 10.0, the first release that switches to the version of `packageManager` by default | every `web:` and `e2e:` task | present |
 
 - **Go:** <https://go.dev/doc/install>. Any release from 1.21 on works: with the default `GOTOOLCHAIN=auto`, Go downloads the toolchain pinned in `go.work` on first use. With `GOTOOLCHAIN=local` the installed Go must be at least that version.
 - **Task:** `go install github.com/go-task/task/v3/cmd/task@v<version>`, with the version from `.tool-versions`.
@@ -58,9 +58,11 @@ Everything else is installed by the tasks or by Go at the version pinned in the 
 | Base image of the Go services: distroless static | `FROM` in [`deploy/docker/go-service.Dockerfile`](../../deploy/docker/go-service.Dockerfile), by digest, because the tag moves | Docker, on `task images` | Take the index digest that `docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot` prints first, replace the one in `FROM`, then `task images`. |
 | `node` image (`slim`) of the marketplace: its build stage and its base image | `web/.nvmrc`; the variant in `FROM` of [`deploy/docker/marketplace.Dockerfile`](../../deploy/docker/marketplace.Dockerfile). By tag, because it names an exact version | Docker, on `task web:image` | Follows Node.js. |
 | Ryuk image of testcontainers | the `testcontainers-go` version in `platform/go.mod` | testcontainers | Follows `testcontainers-go`. |
-| Node.js | [`web/.nvmrc`](../../web/.nvmrc) | by hand, see above; CI with `actions/setup-node` from `web/.nvmrc` | Change the version, switch to it (`fnm use` or `nvm use`), then `task web:install`, `task web:lint`, `task web:typecheck`, `task web:test`, `task web:build`, `task web:image`. On a new major, move `@types/node` to the same major, see [Versions pinned below the latest](#versions-pinned-below-the-latest). |
-| pnpm | `packageManager` in [`web/package.json`](../../web/package.json) | pnpm itself, on the first command in `web/`; CI with `pnpm/action-setup` from `packageManager`; the marketplace image with `npm install` from `packageManager` | Change the version, then `task web:install` and `task web:image`. |
+| Node.js | [`web/.nvmrc`](../../web/.nvmrc) | by hand, see above; CI with `actions/setup-node` from `web/.nvmrc` | Change the version, switch to it (`fnm use` or `nvm use`), then `task web:install`, `task web:lint`, `task web:typecheck`, `task web:test`, `task web:build`, `task web:image`, `task e2e:lint`. On a new major, move `@types/node` to the same major, see [Versions pinned below the latest](#versions-pinned-below-the-latest). |
+| pnpm | `packageManager` in [`web/package.json`](../../web/package.json) and, with the same version, in [`tests/e2e/package.json`](../../tests/e2e/package.json); the `e2e:` tasks fail when the two differ | pnpm itself, on the first command in `web/` or `tests/e2e/`; CI with `pnpm/action-setup` from `packageManager`; the marketplace image with `npm install` from `packageManager` | Change the version in both files, then `task web:install`, `task web:image`, `task e2e:install:deps` and `task e2e:lint`. |
 | npm packages of the web workspace | `package.json` of the workspace root and of each app or package under `web/`; exact versions in [`web/pnpm-lock.yaml`](../../web/pnpm-lock.yaml) | `task web:install` (`pnpm install --frozen-lockfile`) | In `web/`: `pnpm up --latest -r` or `pnpm --filter <package> add <dependency>@<version>`, then the `web:` checks. Peer ranges that a release of a package does not yet list are allowed in `overrides` of `web/pnpm-workspace.yaml`, with the reason; remove an entry when the package lists the version. |
+| npm packages of the end-to-end tests, Playwright among them | [`tests/e2e/package.json`](../../tests/e2e/package.json); exact versions in [`tests/e2e/pnpm-lock.yaml`](../../tests/e2e/pnpm-lock.yaml) | `task e2e:install:deps` (`pnpm install --frozen-lockfile`) | In `tests/e2e/`: `pnpm up --latest`, then `task e2e:install`, `task e2e:lint` and `task e2e`. |
+| Chromium of the end-to-end tests | the version of `@playwright/test`; each release needs its own build | `task e2e:install:browser`, into `~/.cache/ms-playwright/` | Follows `@playwright/test`. playwright-cli of the web workspace has its own Playwright version, so both builds can be in this directory. |
 | GitHub Actions | commit SHA in `uses:`, with the version in a comment, in [`.github/workflows/`](../../.github/workflows/) | GitHub | Dependabot, once a month, see [Updates](#updates). By hand: replace the SHA and the comment with those of the new release tag, then let `actionlint` and CI run. |
 
 ### The Postgres image
@@ -96,7 +98,7 @@ A version pinned on purpose below the latest release gets a comment with the rea
 `package.json` cannot hold a comment, so its pins are listed here:
 
 - `@types/node` in `web/marketplace/package.json` stays on the major of [`web/.nvmrc`](../../web/.nvmrc), so the editor offers only the Node.js APIs the app runs on. `pnpm up --latest -r` moves it to the newest major; after it, run `pnpm --filter marketplace add -D "@types/node@$(cut -d. -f1 .nvmrc)"` in `web/`.
-- `typescript` in `web/package.json` stays on major 6, the one bundled with VS Code and the newest that `typescript-eslint` supports (its peer range), see ADR 0018. `pnpm up --latest -r` moves it to the newest major; after it, run `pnpm add -w -D typescript@6` in `web/`. Move it to 7 when `typescript-eslint` supports it.
+- `typescript` in `web/package.json` and `tests/e2e/package.json` stays on major 6, the one bundled with VS Code and the newest that `typescript-eslint` supports (its peer range), see ADR 0018. `pnpm up --latest -r` moves it to the newest major; after it, run `pnpm add -w -D typescript@6` in `web/` or `pnpm add -D typescript@6` in `tests/e2e/`. Move it to 7 when `typescript-eslint` supports it.
 
 ## Updates
 
@@ -107,7 +109,7 @@ Dependabot, configured in [`.github/dependabot.yml`](../../.github/dependabot.ym
 | GitHub Actions: every action in `.github/workflows/`, the SHA and its `# vX.Y.Z` comment | Once a month, all actions in one pull request; only releases at least 7 days old. No alerts and no security updates: GitHub raises them only for actions referenced by a version tag, and ours are pinned by SHA, so a vulnerable action is fixed by the monthly update or by hand | `chore(ci): bump the github-actions group …` |
 | Go module dependencies of `platform`, `shared`, `tools` and the services (each listed in `directories` of the `gomod` entry; a new service adds its own) | Only when a dependency has a known vulnerability (Dependabot security updates), one pull request per update | `chore(deps): bump <module> from <old> to <new> in /<dir>` |
 
-Stays manual: version updates of Go modules, the npm packages of the web workspace, Node.js, pnpm, the Go toolchain, the tools in `.tool-versions`, the buf dependencies and the Docker images. Dependabot alerts still report a known vulnerability in any Go module dependency of the dependency graph, not in the SHA-pinned actions; the alerts are under Security and quality → Dependabot.
+Stays manual: version updates of Go modules, the npm packages of the web workspace and of the end-to-end tests, Node.js, pnpm, the Go toolchain, the tools in `.tool-versions`, the buf dependencies and the Docker images. Dependabot alerts still report a known vulnerability in any Go module dependency of the dependency graph, not in the SHA-pinned actions; the alerts are under Security and quality → Dependabot.
 
 A pull request from Dependabot:
 
