@@ -28,6 +28,10 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Report, traces and screenshots of the end-to-end tests
+/tests/e2e/playwright-report/
+/tests/e2e/test-results/
+
 # Snapshots, screenshots and logs of playwright-cli
 .playwright-cli/
 

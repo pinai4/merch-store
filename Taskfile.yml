@@ -14,8 +14,8 @@ set: [pipefail]
 
 # Per-module task files, namespaced by module: `task shared:proto:gen`,
 # `task catalog:run`, the local compose stack: `task compose:up`, the local Kind
-# cluster: `task kind:up`, the Helm charts: `task helm:check`, and the web
-# workspace: `task web:dev`.
+# cluster: `task kind:up`, the Helm charts: `task helm:check`, the web
+# workspace: `task web:dev`, and the end-to-end tests: `task e2e`.
 includes:
   shared:
     taskfile: ./shared
@@ -35,6 +35,9 @@ includes:
   web:
     taskfile: ./web
     dir: ./web
+  e2e:
+    taskfile: ./tests/e2e
+    dir: ./tests/e2e
 
 vars:
   BIN: "{{.ROOT_DIR}}/.bin"
@@ -144,7 +147,7 @@ tasks:
           fi
         done
 
-        # The web tasks check that the major version of Node.js matches
+        # The web and e2e tasks check that the major version of Node.js matches
         # web/.nvmrc; pnpm switches to the version of packageManager itself.
         if ! command -v node >/dev/null; then
           problem "node is missing. Install Node.js $(cat "{{.ROOT_DIR}}/web/.nvmrc"), for example with fnm or nvm: https://nodejs.org/en/download"
@@ -398,7 +401,7 @@ tasks:
   # skipping checks. The checks run in order and stop at the first failure.
   # MODULES selects the Go modules; the other checks always run.
   check:
-    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, helm:check, test:race:docker, test:integration, images, web:lint, web:typecheck, web:test, web:build, web:image); accepts MODULES
+    desc: Run the CI checks locally (lint, lint:actions, compose:envoy:validate, helm:check, test:race:docker, test:integration, images, web:lint, web:typecheck, web:test, web:build, web:image, e2e:lint); accepts MODULES
     cmds:
       - task: docker:check
       - task: lint
@@ -413,3 +416,4 @@ tasks:
       - task: web:test
       - task: web:build
       - task: web:image
+      - task: e2e:lint

@@ -17,7 +17,7 @@ Then, from the repository root:
 ```sh
 task doctor            # check the tools installed on the host; names what is missing
 task tools             # run task doctor, then install pinned binaries into .bin/
-task check             # run locally what CI checks (needs Docker, deploy/compose/.env and task web:install); one Go module: task check MODULES=platform
+task check             # run locally what CI checks (needs Docker, deploy/compose/.env, task web:install and task e2e:install:deps); one Go module: task check MODULES=platform
 task shared:proto:gen  # regenerate code from the proto contracts in shared/
 task --list            # all available tasks
 ```
@@ -37,6 +37,7 @@ task web:typecheck     # type check of the web workspace with tsc and each jscon
 task web:test          # unit tests of the web workspace with Vitest
 task web:build         # build of the web apps
 task web:image         # container image of the marketplace (needs Docker)
+task e2e:lint          # ESLint, the Prettier check and the type check of the end-to-end tests
 ```
 
 `task test` runs unit tests without the race detector, and `task test:race` runs them with it on the host, if a C compiler is installed. Unit tests in CI use `task test:race`. The module and build caches of `task test:race:docker` stay in the Docker volume `merch-store-go`; `docker volume rm merch-store-go` clears them.
@@ -87,6 +88,15 @@ task kind:deploy       # build the images and deploy everything; again after a c
 task kind:down         # delete the cluster and its data
 ```
 
+### End-to-end tests
+
+A Playwright scenario runs in a browser against the system in the Kind cluster. It is not part of `task check`. Watching the run, reading the report and adding steps: [`tests/e2e/README.md`](tests/e2e/README.md).
+
+```sh
+task e2e:install       # once: install the dependencies and Chromium
+task e2e               # run the scenario against the running cluster
+```
+
 ### Editor setup
 
 Integration tests carry the build tag `integration` ([§12](docs/architecture/README.md#12-development-process)). Without the tag the editor's Go tooling ignores these files: no completion, no diagnostics. Enable it once in your editor; the settings are not committed.
@@ -107,6 +117,7 @@ Integration tests carry the build tag `integration` ([§12](docs/architecture/RE
 - [Architecture decisions](docs/architecture/adr/README.md)
 - [Local compose stack](deploy/compose/README.md)
 - [Local Kind cluster](deploy/kind/README.md)
+- [End-to-end tests](tests/e2e/README.md)
 - [Developer dependencies](docs/process/dependencies.md)
 - [Issue tracker conventions](docs/process/issue-tracker.md)
 - [Working with AI agents](docs/agents/README.md)

@@ -1,0 +1,82 @@
+# Tasks of the end-to-end tests (docs/architecture/README.md §12), included in
+# the root Taskfile.yml as `e2e:`. A pnpm project of its own, outside the web
+# workspace, with the same Node.js and pnpm: Node.js is pinned in web/.nvmrc,
+# pnpm in `packageManager` of package.json, which must equal the one of
+# web/package.json.
+version: "3"
+
+vars:
+  NODE_VERSION:
+    sh: cat ../../web/.nvmrc
+  NODE_MAJOR: '{{splitList "." .NODE_VERSION | first}}'
+  BASE_URL: http://merch.localhost:8080
+
+tasks:
+  # `task e2e`. The arguments after `--` go to Playwright: `task e2e -- --ui`.
+  default:
+    desc: "Run the end-to-end scenario against the running Kind cluster; accepts Playwright arguments: task e2e -- --ui"
+    deps: [installed:check, system:check]
+    cmds:
+      - pnpm exec playwright test {{.CLI_ARGS}}
+
+  install:
+    desc: Install the dependencies of the end-to-end tests and their Chromium
+    cmds:
+      - task: install:deps
+      - task: install:browser
+
+  install:deps:
+    desc: Install the dependencies of the end-to-end tests from pnpm-lock.yaml, without the browser
+    deps: [tools:check]
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  install:browser:
+    desc: Download the Chromium build that the pinned Playwright needs, into ~/.cache/ms-playwright
+    deps: [installed:check]
+    cmds:
+      - pnpm exec playwright install chromium
+
+  # Needs neither the cluster nor the browser.
+  lint:
+    desc: Lint the end-to-end tests with ESLint, check their formatting with Prettier and their types with tsc
+    deps: [installed:check]
+    cmds:
+      - pnpm lint
+      - pnpm typecheck
+
+  fmt:
+    desc: Format the end-to-end tests with Prettier
+    deps: [installed:check]
+    cmds:
+      - pnpm format
+
+  tools:check:
+    internal: true
+    preconditions:
+      - sh: command -v pnpm >/dev/null
+        msg: "pnpm is missing. Install it: https://pnpm.io/installation"
+      - sh: test "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)" = "{{.NODE_MAJOR}}"
+        msg: "Node.js {{.NODE_MAJOR}}.x is missing or another major version is active; web/.nvmrc pins {{.NODE_VERSION}}. Run 'fnm use' or 'nvm use' in web/."
+      - sh: test "$(node -p 'require("./package.json").packageManager')" = "$(node -p 'require("../../web/package.json").packageManager')"
+        msg: "packageManager differs between tests/e2e/package.json and web/package.json. Set the same pnpm version in both."
+
+  installed:check:
+    internal: true
+    deps: [tools:check]
+    preconditions:
+      - sh: test -d node_modules
+        msg: "The dependencies of the end-to-end tests are not installed. Run: task e2e:install"
+
+  # After the first deployment Envoy answers 503 for a few seconds, until it
+  # finds the marketplace. curl retries such an answer for up to 30 seconds, but
+  # not a refused or reset connection, so a missing system fails at once.
+  # --resolve, because not every curl and resolver knows *.localhost.
+  system:check:
+    internal: true
+    preconditions:
+      - sh: >-
+          curl -sf -o /dev/null --max-time 10 --noproxy '*'
+          --retry 30 --retry-delay 1 --retry-max-time 30
+          --resolve merch.localhost:8080:127.0.0.1 {{.BASE_URL}}/
+        msg: "The system does not answer at {{.BASE_URL}}. Start it with: task kind:up, then task kind:deploy"
