@@ -4,7 +4,8 @@
 # changes     compares the change with its base once and decides what runs:
 #             the Go modules (.github/scripts/changed-go-modules.sh), the
 #             contract checks, actionlint, the Envoy check, the chart checks,
-#             the images, the web checks and the web image.
+#             the images, the web checks, the web image and the check of the
+#             end-to-end tests.
 # module      runs `task lint`, `task test:race` and `task test:integration`
 #             for each selected module. Unit tests run with the race detector
 #             (the runner has gcc, which cgo needs); integration tests bypass
@@ -29,6 +30,9 @@
 #             shared/gen/openapi/ changed.
 # web-image   runs `task web:image`: builds the image of the marketplace to check
 #             the Dockerfile, and publishes nothing (ADR 0021).
+# e2e-lint    runs `task e2e:lint`: ESLint, Prettier and the type check of the
+#             end-to-end tests in tests/e2e/. It does not run the tests, which
+#             need a deployed system.
 # ci          always runs and fails if any job above failed; it is the check to
 #             make required, because the jobs above are skipped or renamed from
 #             one change to the next (a required check that never runs stays
@@ -40,7 +44,8 @@
 # Versions come from the repository: Go from the toolchain directive in go.work,
 # task, golangci-lint, actionlint, Helm and kubeconform from .tool-versions, buf
 # and the plugins from tools/go.mod, Node.js from web/.nvmrc and pnpm from
-# packageManager in web/package.json. Actions are pinned to commit SHAs.
+# packageManager in web/package.json (for tests/e2e/ in its own package.json).
+# Actions are pinned to commit SHAs.
 name: ci
 
 on:
@@ -72,6 +77,7 @@ jobs:
       images: ${{ steps.select.outputs.images }}
       web: ${{ steps.select.outputs.web }}
       web_image: ${{ steps.select.outputs.web_image }}
+      e2e: ${{ steps.select.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,6 +118,9 @@ jobs:
           # What the image of the marketplace is built from, and the files that
           # define how it is built.
           web_image_pattern='^web/|^(deploy/docker/marketplace\.Dockerfile|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          # The end-to-end tests, the web files that pin their Node.js and pnpm,
+          # and the files that define how the check runs.
+          e2e_pattern='^tests/e2e/|^(web/\.nvmrc|web/package\.json|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
 
           mapfile -t services < <(cd services && ls -d */ | tr -d /)
           to_json() { jq -cn '$ARGS.positional' --args "$@"; }
@@ -132,6 +141,7 @@ jobs:
               echo "images=$(to_json "${services[@]}")"
               echo "web=true"
               echo "web_image=true"
+              echo "e2e=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -158,6 +168,8 @@ jobs:
           if grep -Eq "$web_pattern" <<< "$changed"; then web=true; fi
           web_image=false
           if grep -Eq "$web_image_pattern" <<< "$changed"; then web_image=true; fi
+          e2e=false
+          if grep -Eq "$e2e_pattern" <<< "$changed"; then e2e=true; fi
 
           echo "Go modules: $modules"
           echo "Contract checks: $proto"
@@ -167,6 +179,7 @@ jobs:
           echo "Images: $images"
           echo "Web: $web"
           echo "Web image: $web_image"
+          echo "End-to-end tests: $e2e"
           {
             echo "modules=$modules"
             echo "proto=$proto"
@@ -177,6 +190,7 @@ jobs:
             echo "images=$images"
             echo "web=$web"
             echo "web_image=$web_image"
+            echo "e2e=$e2e"
           } >> "$GITHUB_OUTPUT"
 
   module:
@@ -462,9 +476,45 @@ jobs:
       - name: Build
         run: task web:image
 
+  e2e-lint:
+    name: e2e-lint
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Before setup-node, whose pnpm cache needs pnpm on the PATH.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: tests/e2e/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: tests/e2e/pnpm-lock.yaml
+
+      # task is built with `go install`; nothing else here needs Go.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+
+      - name: Install task
+        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+
+      - name: Install
+        run: task e2e:install:deps
+
+      - name: Lint
+        run: task e2e:lint
+
   ci:
     name: ci
-    needs: [changes, module, proto, actionlint, envoy, charts, image, web, web-image]
+    needs: [changes, module, proto, actionlint, envoy, charts, image, web, web-image, e2e-lint]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -479,10 +529,11 @@ jobs:
           IMAGE: ${{ needs.image.result }}
           WEB: ${{ needs.web.result }}
           WEB_IMAGE: ${{ needs.web-image.result }}
+          E2E_LINT: ${{ needs.e2e-lint.result }}
         run: |
-          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT, envoy: $ENVOY, charts: $CHARTS, image: $IMAGE, web: $WEB, web-image: $WEB_IMAGE"
+          echo "changes: $CHANGES, module: $MODULE, proto: $PROTO, actionlint: $ACTIONLINT, envoy: $ENVOY, charts: $CHARTS, image: $IMAGE, web: $WEB, web-image: $WEB_IMAGE, e2e-lint: $E2E_LINT"
           # A job is skipped when the change cannot affect it.
           [[ $CHANGES == success ]] || exit 1
-          for result in "$MODULE" "$PROTO" "$ACTIONLINT" "$ENVOY" "$CHARTS" "$IMAGE" "$WEB" "$WEB_IMAGE"; do
+          for result in "$MODULE" "$PROTO" "$ACTIONLINT" "$ENVOY" "$CHARTS" "$IMAGE" "$WEB" "$WEB_IMAGE" "$E2E_LINT"; do
             [[ $result == success || $result == skipped ]] || exit 1
           done
