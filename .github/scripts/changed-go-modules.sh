@@ -23,6 +23,7 @@ GLOBAL_FILES=(
   Taskfile.yml
   .github/workflows/ci.yml
   .github/scripts/changed-go-modules.sh
+  .github/scripts/install-task.sh
 )
 
 mapfile -t modules < <(go work edit -json | jq -r '.Use[].DiskPath | sub("^\\./"; "")')

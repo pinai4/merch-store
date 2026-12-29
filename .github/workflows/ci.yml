@@ -45,7 +45,8 @@
 # task, golangci-lint, actionlint, Helm and kubeconform from .tool-versions, buf
 # and the plugins from tools/go.mod, Node.js from web/.nvmrc and pnpm from
 # packageManager in web/package.json (for tests/e2e/ in its own package.json).
-# Actions are pinned to commit SHAs.
+# Actions are pinned to commit SHAs. Task is installed from its release binary by
+# .github/scripts/install-task.sh.
 name: ci
 
 on:
@@ -99,28 +100,28 @@ jobs:
           # Paths that can change the contracts or the way they are checked and
           # generated: the module itself, the pinned tools, and the files that
           # define how buf runs.
-          proto_pattern='^(contracts/|tools/)|^(Taskfile\.yml|go\.work|go\.work\.sum|\.tool-versions|\.github/workflows/ci\.yml)$'
+          proto_pattern='^(contracts/|tools/)|^(Taskfile\.yml|go\.work|go\.work\.sum|\.tool-versions|\.github/workflows/ci\.yml|\.github/scripts/install-task\.sh)$'
           # The workflows, and the files that pin and run actionlint.
-          actionlint_pattern='^\.github/workflows/|^(Taskfile\.yml|\.tool-versions)$'
+          actionlint_pattern='^\.github/workflows/|^(Taskfile\.yml|\.tool-versions|\.github/scripts/install-task\.sh)$'
           # The Envoy configuration, the compose service that runs it and the
           # descriptor set it loads.
-          envoy_pattern='^(deploy/envoy/|deploy/compose/|contracts/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          envoy_pattern='^(deploy/envoy/|deploy/compose/|contracts/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml|\.github/scripts/install-task\.sh)$'
           # The charts and their values, the files outside deploy/helm/ that a
           # chart links to, and the files that define how they are checked.
-          charts_pattern='^(deploy/helm/|deploy/postgres/|deploy/keycloak/|deploy/envoy/|contracts/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          charts_pattern='^(deploy/helm/|deploy/postgres/|deploy/keycloak/|deploy/envoy/|contracts/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml|\.github/scripts/install-task\.sh)$'
           # What every service image is built from, and the files that define
           # how it is built. A change under services/<name>/ selects only the
           # image of that service.
-          image_pattern='^(platform/|contracts/)|^(deploy/docker/go-service\.Dockerfile|\.dockerignore|go\.work|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          image_pattern='^(platform/|contracts/)|^(deploy/docker/go-service\.Dockerfile|\.dockerignore|go\.work|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml|\.github/scripts/install-task\.sh)$'
           # The web workspace, the OpenAPI specs its API client is generated
           # from, and the files that define how the web checks run.
-          web_pattern='^(web/|contracts/gen/openapi/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          web_pattern='^(web/|contracts/gen/openapi/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml|\.github/scripts/install-task\.sh)$'
           # What the image of the marketplace is built from, and the files that
           # define how it is built.
-          web_image_pattern='^web/|^(deploy/docker/marketplace\.Dockerfile|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          web_image_pattern='^web/|^(deploy/docker/marketplace\.Dockerfile|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml|\.github/scripts/install-task\.sh)$'
           # The end-to-end tests, the web files that pin their Node.js and pnpm,
           # and the files that define how the check runs.
-          e2e_pattern='^tests/e2e/|^(web/\.nvmrc|web/package\.json|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          e2e_pattern='^tests/e2e/|^(web/\.nvmrc|web/package\.json|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml|\.github/scripts/install-task\.sh)$'
 
           mapfile -t services < <(cd services && ls -d */ | tr -d /)
           to_json() { jq -cn '$ARGS.positional' --args "$@"; }
@@ -218,7 +219,7 @@ jobs:
             **/go.sum
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: Install golangci-lint
         run: task tools:install:golangci-lint
@@ -253,7 +254,7 @@ jobs:
             **/go.sum
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: buf lint
         run: task contracts:proto:lint
@@ -300,7 +301,7 @@ jobs:
           cache: false
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: Install actionlint
         run: task tools:install:actionlint
@@ -318,14 +319,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # task is built with `go install`; nothing else here needs Go.
+      # The root Taskfile.yml calls go when it evaluates its variables; nothing
+      # else here needs Go.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
           cache: false
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       # Compose reads only .env; create it the way the first start in
       # deploy/compose/README.md does.
@@ -345,14 +347,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # task is built with `go install`; nothing else here needs Go.
+      # The root Taskfile.yml calls go when it evaluates its variables; nothing
+      # else here needs Go.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
           cache: false
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: Install Helm and kubeconform
         run: task tools:install:helm tools:install:kubeconform
@@ -376,15 +379,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # task is built with `go install`; the images are built with the Go of
-      # their base image.
+      # The root Taskfile.yml calls go when it evaluates its variables; the
+      # images are built with the Go of their base image.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
           cache: false
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: Build
         run: task images SERVICES="$SERVICE"
@@ -414,14 +417,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      # task is built with `go install`; nothing else here needs Go.
+      # The root Taskfile.yml calls go when it evaluates its variables; nothing
+      # else here needs Go.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
           cache: false
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: Install
         run: task web:install
@@ -463,15 +467,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # task is built with `go install`; the image is built with the Node.js of
-      # its base image.
+      # The root Taskfile.yml calls go when it evaluates its variables; the image
+      # is built with the Node.js of its base image.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
           cache: false
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: Build
         run: task web:image
@@ -497,14 +501,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: tests/e2e/pnpm-lock.yaml
 
-      # task is built with `go install`; nothing else here needs Go.
+      # The root Taskfile.yml calls go when it evaluates its variables; nothing
+      # else here needs Go.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
           cache: false
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: Install
         run: task e2e:install:deps
