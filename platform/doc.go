@@ -3,7 +3,7 @@
 // Kafka and outbox wrappers, migrations, OpenTelemetry and testcontainers
 // helpers. Each library lives in its own subpackage.
 //
-// platform contains no business logic and must not import the shared module.
+// platform contains no business logic and must not import the contracts module.
 // Services may import platform; platform never imports a service.
 //
 // Every package of platform is documented in its own doc.go: what it does,

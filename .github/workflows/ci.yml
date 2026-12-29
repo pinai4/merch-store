@@ -12,7 +12,7 @@
 #             the test cache and run only after the unit tests pass; the runner
 #             already has Docker.
 # proto       runs buf lint, buf breaking against the base commit and the drift
-#             check of the shared module (§8.3): regenerate everything and fail
+#             check of the contracts module (§8.3): regenerate everything and fail
 #             if the committed files differ.
 # actionlint  lints the workflows in .github/workflows/ with `task lint:actions`.
 # envoy       validates the Envoy configuration with `task compose:envoy:validate`
@@ -27,7 +27,7 @@
 #             committed files differ), `task web:lint`, `task web:typecheck`,
 #             `task web:test` and `task web:build` for the web workspace (ADR
 #             0017, 0018) when web/ or the generated OpenAPI specs in
-#             shared/gen/openapi/ changed.
+#             contracts/gen/openapi/ changed.
 # web-image   runs `task web:image`: builds the image of the marketplace to check
 #             the Dockerfile, and publishes nothing (ADR 0021).
 # e2e-lint    runs `task e2e:lint`: ESLint, Prettier and the type check of the
@@ -99,22 +99,22 @@ jobs:
           # Paths that can change the contracts or the way they are checked and
           # generated: the module itself, the pinned tools, and the files that
           # define how buf runs.
-          proto_pattern='^(shared/|tools/)|^(Taskfile\.yml|go\.work|go\.work\.sum|\.tool-versions|\.github/workflows/ci\.yml)$'
+          proto_pattern='^(contracts/|tools/)|^(Taskfile\.yml|go\.work|go\.work\.sum|\.tool-versions|\.github/workflows/ci\.yml)$'
           # The workflows, and the files that pin and run actionlint.
           actionlint_pattern='^\.github/workflows/|^(Taskfile\.yml|\.tool-versions)$'
           # The Envoy configuration, the compose service that runs it and the
           # descriptor set it loads.
-          envoy_pattern='^(deploy/envoy/|deploy/compose/|shared/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          envoy_pattern='^(deploy/envoy/|deploy/compose/|contracts/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
           # The charts and their values, the files outside deploy/helm/ that a
           # chart links to, and the files that define how they are checked.
-          charts_pattern='^(deploy/helm/|deploy/postgres/|deploy/keycloak/|deploy/envoy/|shared/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          charts_pattern='^(deploy/helm/|deploy/postgres/|deploy/keycloak/|deploy/envoy/|contracts/gen/descriptor/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
           # What every service image is built from, and the files that define
           # how it is built. A change under services/<name>/ selects only the
           # image of that service.
-          image_pattern='^(platform/|shared/)|^(deploy/docker/go-service\.Dockerfile|\.dockerignore|go\.work|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          image_pattern='^(platform/|contracts/)|^(deploy/docker/go-service\.Dockerfile|\.dockerignore|go\.work|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
           # The web workspace, the OpenAPI specs its API client is generated
           # from, and the files that define how the web checks run.
-          web_pattern='^(web/|shared/gen/openapi/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
+          web_pattern='^(web/|contracts/gen/openapi/)|^(Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
           # What the image of the marketplace is built from, and the files that
           # define how it is built.
           web_image_pattern='^web/|^(deploy/docker/marketplace\.Dockerfile|Taskfile\.yml|\.tool-versions|\.github/workflows/ci\.yml)$'
@@ -256,7 +256,7 @@ jobs:
         run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
 
       - name: buf lint
-        run: task shared:proto:lint
+        run: task contracts:proto:lint
 
       - name: buf breaking
         env:
@@ -266,16 +266,16 @@ jobs:
             echo "No base commit; skipping buf breaking."
             exit 0
           fi
-          task shared:proto:breaking AGAINST="$BASE"
+          task contracts:proto:breaking AGAINST="$BASE"
 
-      # Regenerates every artifact under shared/gen/ (Go code, OpenAPI, the
+      # Regenerates every artifact under contracts/gen/ (Go code, OpenAPI, the
       # Envoy descriptor set) and fails on any difference, including new files
       # that were never committed.
       - name: Drift check
         run: |
-          task shared:proto:gen
+          task contracts:proto:gen
           if [[ -n $(git status --porcelain) ]]; then
-            echo "::error::Generated files differ from the proto sources. Run 'task shared:proto:gen' and commit the result."
+            echo "::error::Generated files differ from the proto sources. Run 'task contracts:proto:gen' and commit the result."
             git status --short
             git diff --stat
             exit 1

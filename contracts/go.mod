@@ -1,4 +1,4 @@
-module github.com/pinai4/merch-store/shared
+module github.com/pinai4/merch-store/contracts
 
 go 1.27.0
 

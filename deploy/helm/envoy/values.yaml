@@ -3,7 +3,7 @@
 # values.schema.json rejects a value the chart does not know.
 #
 # envoy.yaml and merch.binpb are links to deploy/envoy/envoy.yaml and
-# shared/gen/descriptor/merch.binpb, the files compose mounts too. A change to
+# contracts/gen/descriptor/merch.binpb, the files compose mounts too. A change to
 # either restarts the pod on the next upgrade of the release.
 
 image:

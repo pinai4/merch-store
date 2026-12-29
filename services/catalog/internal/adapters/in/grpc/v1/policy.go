@@ -1,8 +1,8 @@
 package v1
 
 import (
+	catalogv1 "github.com/pinai4/merch-store/contracts/gen/go/proto/merch/catalog/v1"
 	"github.com/pinai4/merch-store/platform/auth"
-	catalogv1 "github.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1"
 )
 
 // Policy returns the access rules of the methods of merch.catalog.v1. The

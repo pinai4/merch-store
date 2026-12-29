@@ -7,7 +7,7 @@
     "./schema": "./src/schema.d.ts"
   },
   "scripts": {
-    "gen": "openapi-typescript ../../../shared/gen/openapi/merch.openapi.json --output src/schema.d.ts",
+    "gen": "openapi-typescript ../../../contracts/gen/openapi/merch.openapi.json --output src/schema.d.ts",
     "test": "vitest run"
   },
   "dependencies": {

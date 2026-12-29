@@ -62,7 +62,7 @@ Work is planned and tracked in this repository's GitHub Issues and in the projec
 | `area: repo` | Repository-wide tooling and conventions (workspace, Taskfile, templates, CODEOWNERS, agent configuration: `.claude/`, `CLAUDE.md`, `docs/agents/`) |
 | `area: ci` | GitHub Actions workflows and checks |
 | `area: platform` | `platform` module |
-| `area: shared` | `shared` module: contracts and generated code |
+| `area: contracts` | `contracts` module: API contracts and generated code |
 | `area: catalog` | `catalog` service |
 | `area: web` | Next.js apps and web packages |
 | `area: deploy` | compose, Envoy, Keycloak, Helm, Kind |
@@ -187,7 +187,7 @@ Created with `gh label create "<name>" --color <colour> --description "<descript
 | `area: repo` | `EDEDED` | Repository-wide tooling and conventions |
 | `area: ci` | `BFD4F2` | GitHub Actions workflows and checks |
 | `area: platform` | `FBCA04` | platform module |
-| `area: shared` | `F9D0C4` | shared module: contracts and generated code |
+| `area: contracts` | `F9D0C4` | contracts module: API contracts and generated code |
 | `area: catalog` | `0E8A16` | catalog service |
 | `area: web` | `D4C5F9` | Next.js apps and web packages |
 | `area: deploy` | `C2E0C6` | compose, Envoy, Keycloak, Helm, Kind |

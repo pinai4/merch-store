@@ -23,11 +23,11 @@ import (
 
 	"github.com/pinai4/merch-store/services/catalog/internal/app"
 
+	catalogv1 "github.com/pinai4/merch-store/contracts/gen/go/proto/merch/catalog/v1"
 	"github.com/pinai4/merch-store/platform/auth"
 	"github.com/pinai4/merch-store/platform/grpcx"
 	"github.com/pinai4/merch-store/platform/logger"
 	"github.com/pinai4/merch-store/platform/testcontainers/pgtest"
-	catalogv1 "github.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1"
 )
 
 // TestApp starts the service on an empty database and a free port, calls it as

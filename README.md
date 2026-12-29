@@ -18,7 +18,7 @@ Then, from the repository root:
 task doctor            # check the tools installed on the host; names what is missing
 task tools             # run task doctor, then install pinned binaries into .bin/
 task check             # run locally what CI checks (needs Docker, deploy/compose/.env, task web:install and task e2e:install:deps); one Go module: task check MODULES=platform
-task shared:proto:gen  # regenerate code from the proto contracts in shared/
+task contracts:proto:gen  # regenerate code from the proto contracts in contracts/
 task --list            # all available tasks
 ```
 
