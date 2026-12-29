@@ -34,6 +34,7 @@ on:
       - "go.work"
       - ".dockerignore"
       - ".github/workflows/e2e.yml"
+      - ".github/scripts/install-task.sh"
   push:
     branches: [main]
     paths: *paths
@@ -71,15 +72,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: tests/e2e/pnpm-lock.yaml
 
-      # task is built with `go install`; the images are built with the Go of
-      # their base image.
+      # The root Taskfile.yml calls go when it evaluates its variables; the
+      # images are built with the Go of their base image.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
           cache: false
 
       - name: Install task
-        run: go install "github.com/go-task/task/v3/cmd/task@v$(awk '$1 == "task" { print $2 }' .tool-versions)"
+        run: .github/scripts/install-task.sh
 
       - name: Install kind, kubectl and Helm
         run: task tools:install:kind tools:install:kubectl tools:install:helm
