@@ -97,7 +97,7 @@ services:
       - "8080:8080"
     volumes:
       - ../envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
-      - ../../shared/gen/descriptor/merch.binpb:/etc/envoy/proto/merch.binpb:ro
+      - ../../contracts/gen/descriptor/merch.binpb:/etc/envoy/proto/merch.binpb:ro
     # Upstreams that run on the host: the cluster names them by DNS name, here
     # the name points to the host. Add a line for every new service or web app
     # that Envoy routes to and that runs from the host.

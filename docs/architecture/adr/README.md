@@ -25,3 +25,4 @@ Each record is short: context, decision, consequences. New decisions get the nex
 | [0019](0019-session-in-several-cookies.md) | The web session keeps the ID token and may span several cookies (amends 0017) |
 | [0020](0020-page-numbers-for-browsable-lists.md) | Lists that people browse use page numbers and a total; a proto field is deleted only with its number and name reserved |
 | [0021](0021-cluster-deployment.md) | Cluster deployment: images, charts, entry point, Secrets, migrations and realm in Kind; what staging still needs (amends 0009, 0013) |
+| [0022](0022-contracts-module.md) | The module of the API contracts is named `contracts` and holds nothing else (amends 0001) |

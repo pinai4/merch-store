@@ -49,7 +49,7 @@ Demo data is loaded by the separate binary `cmd/seed`, never by the service. Onl
 
 [`deploy/docker/go-service.Dockerfile`](../../deploy/docker/go-service.Dockerfile) builds the images of every service ([ADR 0021](adr/0021-cluster-deployment.md)): `merch-store/<name>` with the binary of `cmd/<name>` and, when the service has `cmd/seed`, the separate `merch-store/<name>-seed`. `task images` and CI find the services by their directories under `services/`, so a new service needs no Dockerfile and no CI change, only:
 
-- the layout above, with a `go.mod` that has `replace` directives for `platform` and `shared`, and a committed `go.sum`;
+- the layout above, with a `go.mod` that has `replace` directives for `platform` and `contracts`, and a committed `go.sum`;
 - a task `images` in its Taskfile, like the one of `catalog`.
 
 An image is built without the workspace (`GOWORK=off`), from the versions in the `go.mod` of the service, while local builds and tests use the workspace, where another module can raise the version of a shared dependency. Keep the versions equal.

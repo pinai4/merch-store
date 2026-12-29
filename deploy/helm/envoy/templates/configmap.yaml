@@ -4,7 +4,7 @@
 {{- end }}
 {{- $descriptor := .Files.Get "merch.binpb" }}
 {{- if not $descriptor }}
-{{- fail "merch.binpb is missing or empty: it must be a symbolic link to shared/gen/descriptor/merch.binpb" }}
+{{- fail "merch.binpb is missing or empty: it must be a symbolic link to contracts/gen/descriptor/merch.binpb" }}
 {{- end }}
 apiVersion: v1
 kind: ConfigMap

@@ -5,7 +5,7 @@ import (
 
 	"github.com/pinai4/merch-store/services/catalog/internal/usecase"
 
-	catalogv1 "github.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1"
+	catalogv1 "github.com/pinai4/merch-store/contracts/gen/go/proto/merch/catalog/v1"
 )
 
 // CatalogServer serves merch.catalog.v1.CatalogService.

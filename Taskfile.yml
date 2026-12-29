@@ -12,14 +12,14 @@ version: "3"
 # so `curl ... | sh` stops when the download fails.
 set: [pipefail]
 
-# Per-module task files, namespaced by module: `task shared:proto:gen`,
+# Per-module task files, namespaced by module: `task contracts:proto:gen`,
 # `task catalog:run`, the local compose stack: `task compose:up`, the local Kind
 # cluster: `task kind:up`, the Helm charts: `task helm:check`, the web
 # workspace: `task web:dev`, and the end-to-end tests: `task e2e`.
 includes:
-  shared:
-    taskfile: ./shared
-    dir: ./shared
+  contracts:
+    taskfile: ./contracts
+    dir: ./contracts
   catalog:
     taskfile: ./services/catalog
     dir: ./services/catalog

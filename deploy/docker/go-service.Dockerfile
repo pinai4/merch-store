@@ -12,7 +12,7 @@
 #   service     only the binary of cmd/<service>
 #   seed        only the binary of cmd/seed, which holds the demo data
 #
-# Only platform, shared and the module of the service are copied, so a change
+# Only platform, contracts and the module of the service are copied, so a change
 # anywhere else leaves every layer cached. .dockerignore keeps local .env
 # files, tests and docs out of the build.
 ARG GO_VERSION
@@ -24,13 +24,13 @@ ENV CGO_ENABLED=0 GOWORK=off GOTOOLCHAIN=local
 WORKDIR /src
 # The modules are downloaded in a layer of their own, which a change to the
 # code does not invalidate. The directories are those of the repository, because
-# the replace directives of the service point to ../../platform and ../../shared.
+# the replace directives of the service point to ../../platform and ../../contracts.
 COPY platform/go.mod platform/go.sum platform/
-COPY shared/go.mod shared/go.sum shared/
+COPY contracts/go.mod contracts/go.sum contracts/
 COPY services/${SERVICE}/go.mod services/${SERVICE}/go.sum services/${SERVICE}/
 RUN go -C "services/${SERVICE}" mod download
 COPY platform/ platform/
-COPY shared/ shared/
+COPY contracts/ contracts/
 COPY services/${SERVICE}/ services/${SERVICE}/
 
 # The cache mount keeps the build cache of Go between builds, so a change to the

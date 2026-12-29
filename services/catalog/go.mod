@@ -5,8 +5,8 @@ go 1.27.0
 require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/pinai4/merch-store/contracts v0.0.0
 	github.com/pinai4/merch-store/platform v0.0.0
-	github.com/pinai4/merch-store/shared v0.0.0
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
@@ -90,9 +90,9 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
 )
 
-// The service builds against the platform and shared code of the same
+// The service builds against the platform and contracts code of the same
 // commit, never against a published version.
 replace (
+	github.com/pinai4/merch-store/contracts => ../../contracts
 	github.com/pinai4/merch-store/platform => ../../platform
-	github.com/pinai4/merch-store/shared => ../../shared
 )

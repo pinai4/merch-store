@@ -14,7 +14,7 @@ import (
 	grpcv1 "github.com/pinai4/merch-store/services/catalog/internal/adapters/in/grpc/v1"
 	"github.com/pinai4/merch-store/services/catalog/internal/usecase"
 
-	catalogv1 "github.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1"
+	catalogv1 "github.com/pinai4/merch-store/contracts/gen/go/proto/merch/catalog/v1"
 )
 
 // stubReader returns the same products, or err, on every call. GetProduct

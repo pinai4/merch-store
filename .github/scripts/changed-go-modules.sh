@@ -3,18 +3,18 @@
 #
 # Reads changed file paths, one per line and relative to the repository root,
 # from stdin. Prints the selected module directories as a compact JSON array,
-# for example ["platform","shared"], or [] when no Go module is affected.
+# for example ["platform","contracts"], or [] when no Go module is affected.
 # With --all, prints every module and ignores stdin.
 #
 # A module is selected when a file inside its directory changed. A change in
-# one of the GLOBAL paths below selects every module: platform and shared are
+# one of the GLOBAL paths below selects every module: platform and contracts are
 # imported by every service, and the rest defines how every module is built,
 # linted or tested.
 #
 # Run from the repository root. Needs go and jq.
 set -euo pipefail
 
-GLOBAL_DIRS=(platform/ shared/ tools/)
+GLOBAL_DIRS=(platform/ contracts/ tools/)
 GLOBAL_FILES=(
   go.work
   go.work.sum

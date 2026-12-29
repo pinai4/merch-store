@@ -1,4 +1,4 @@
-# Code generation from proto/. Run with `task shared:proto:gen`.
+# Code generation from proto/. Run with `task contracts:proto:gen`.
 # Plugins run through `go tool` at the versions pinned in tools/go.mod.
 version: v2
 
@@ -8,10 +8,10 @@ version: v2
 # gen/go/proto/ for Go code, gen/openapi/ for the OpenAPI specs. Hand-written
 # files stay outside gen/, for example the specs in openapi/.
 # gen/openapi/ also holds merch.openapi.json, the OpenAPI 3 spec that
-# `task shared:proto:gen` derives from merch.swagger.json right after
+# `task contracts:proto:gen` derives from merch.swagger.json right after
 # `buf generate`. clean deletes it with the plugin output, and the task writes
 # it again on every run.
-# gen/descriptor/ is not a plugin output: `task shared:proto:gen` writes the
+# gen/descriptor/ is not a plugin output: `task contracts:proto:gen` writes the
 # Envoy descriptor set there with `buf build`, overwriting the single file, so
 # clean does not touch it.
 clean: true
@@ -19,10 +19,10 @@ clean: true
 managed:
   enabled: true
   # go_package is derived from the proto path, for example
-  # proto/merch/catalog/v1 -> .../shared/gen/go/proto/merch/catalog/v1;catalogv1.
+  # proto/merch/catalog/v1 -> .../contracts/gen/go/proto/merch/catalog/v1;catalogv1.
   override:
     - file_option: go_package_prefix
-      value: github.com/pinai4/merch-store/shared/gen/go/proto
+      value: github.com/pinai4/merch-store/contracts/gen/go/proto
   # googleapis already declares its own go_package (google.golang.org/genproto).
   disable:
     - module: buf.build/googleapis/googleapis
@@ -40,7 +40,7 @@ plugins:
   # Schemas are named after the message (Product), not package + message
   # (v1Product), as long as the name is unique. Title, version, security
   # definitions, error responses and examples come from openapiv2.config.yaml;
-  # its path is relative to shared/, where `task shared:proto:gen` runs buf.
+  # its path is relative to contracts/, where `task contracts:proto:gen` runs buf.
   # strategy: all runs the plugin once with every proto file. With the default
   # strategy (directory), buf runs it once per proto package directory: a run
   # that does not include merch/catalog/v1/catalog.proto fails because

@@ -21,7 +21,7 @@ openapiOptions:
           version: v1
           description: >-
             Public REST/JSON API of Merch Store. Envoy transcodes it to the gRPC
-            services defined in shared/proto. Field names are lowerCamelCase,
+            services defined in contracts/proto. Field names are lowerCamelCase,
             and int64 fields are JSON strings, for example "priceCents": "1999".
             Errors are google.rpc.Status objects.
         # No top-level security: operations are public unless they list a

@@ -2,7 +2,7 @@
 # out except the directories that a Dockerfile copies from.
 *
 !platform
-!shared
+!contracts
 !services
 
 # Local configuration must not reach an image or a build layer.

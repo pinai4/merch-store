@@ -25,7 +25,7 @@ on:
     paths: &paths
       - "services/**"
       - "platform/**"
-      - "shared/**"
+      - "contracts/**"
       - "web/**"
       - "deploy/**"
       - "tests/e2e/**"

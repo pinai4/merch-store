@@ -30,7 +30,7 @@ updates:
     labels: ["type: chore", "area: ci"]
 
   - package-ecosystem: gomod
-    directories: [/platform, /shared, /tools, /services/catalog]
+    directories: [/platform, /contracts, /tools, /services/catalog]
     # Required by the schema; unused, because version updates are off.
     schedule:
       interval: monthly

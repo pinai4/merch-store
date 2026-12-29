@@ -14,11 +14,11 @@ schemas, in
 JS client of the web apps is generated from the v3 spec, because
 `openapi-typescript` reads OpenAPI 3 only (ADR 0017). The conversion is done by
 `openapi2to3` in the `tools` module (`tools/cmd/openapi2to3`, built on
-kin-openapi's `openapi2conv`), which `task shared:proto:gen` runs right after
+kin-openapi's `openapi2conv`), which `task contracts:proto:gen` runs right after
 `buf generate`.
 
 Do not edit either spec by hand: change the proto files and run
-`task shared:proto:gen`, then `task web:api:gen`, which regenerates the types
+`task contracts:proto:gen`, then `task web:api:gen`, which regenerates the types
 of the JS client in `web/packages/api-client` from the v3 spec. Both specs and
 the client types are committed, and the generated-code checks in CI fail when
 any of them differs from the proto sources.

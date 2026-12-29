@@ -406,8 +406,8 @@ const file_merch_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x0eCatalogService\x12s\n" +
 	"\fListProducts\x12%.merch.catalog.v1.ListProductsRequest\x1a&.merch.catalog.v1.ListProductsResponse\"\x14\x82\xd3\xe4\x93\x02\x0e\x12\f/v1/products\x12r\n" +
 	"\n" +
-	"GetProduct\x12#.merch.catalog.v1.GetProductRequest\x1a$.merch.catalog.v1.GetProductResponse\"\x19\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/products/{id}B\xd4\x01\n" +
-	"\x14com.merch.catalog.v1B\fCatalogProtoP\x01ZLgithub.com/pinai4/merch-store/shared/gen/go/proto/merch/catalog/v1;catalogv1\xa2\x02\x03MCX\xaa\x02\x10Merch.Catalog.V1\xca\x02\x10Merch\\Catalog\\V1\xe2\x02\x1cMerch\\Catalog\\V1\\GPBMetadata\xea\x02\x12Merch::Catalog::V1b\x06proto3"
+	"GetProduct\x12#.merch.catalog.v1.GetProductRequest\x1a$.merch.catalog.v1.GetProductResponse\"\x19\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/products/{id}B\xd7\x01\n" +
+	"\x14com.merch.catalog.v1B\fCatalogProtoP\x01ZOgithub.com/pinai4/merch-store/contracts/gen/go/proto/merch/catalog/v1;catalogv1\xa2\x02\x03MCX\xaa\x02\x10Merch.Catalog.V1\xca\x02\x10Merch\\Catalog\\V1\xe2\x02\x1cMerch\\Catalog\\V1\\GPBMetadata\xea\x02\x12Merch::Catalog::V1b\x06proto3"
 
 var (
 	file_merch_catalog_v1_catalog_proto_rawDescOnce sync.Once

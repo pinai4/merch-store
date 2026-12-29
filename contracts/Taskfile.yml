@@ -1,6 +1,6 @@
-# Contract tasks of the shared module (docs/architecture/README.md §8.3).
-# Included from the root Taskfile as `shared:`, with shared/ as the working
-# directory: `task shared:proto:gen`.
+# Contract tasks of the contracts module (docs/architecture/README.md §8.3).
+# Included from the root Taskfile as `contracts:`, with contracts/ as the working
+# directory: `task contracts:proto:gen`.
 version: "3"
 
 vars:
@@ -17,7 +17,11 @@ tasks:
   proto:breaking:
     desc: Check proto files for breaking changes against a git ref (AGAINST, default main)
     cmds:
-      - '{{.BUF}} breaking --against "../.git#ref={{.AGAINST}},subdir=shared"'
+      # The folder of the module in the compared commit: commits from before
+      # ADR 0022 have it in shared/.
+      - |
+        if git cat-file -e "{{.AGAINST}}:contracts" 2>/dev/null; then dir=contracts; else dir=shared; fi
+        {{.BUF}} breaking --against "../.git#ref={{.AGAINST}},subdir=$dir"
 
   proto:gen:
     desc: Generate Go code (gen/go/proto), the OpenAPI v2 and v3 specs (gen/openapi) and the Envoy descriptor set (gen/descriptor) from proto files

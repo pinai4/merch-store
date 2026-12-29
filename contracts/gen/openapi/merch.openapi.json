@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "description": "Public REST/JSON API of Merch Store. Envoy transcodes it to the gRPC services defined in shared/proto. Field names are lowerCamelCase, and int64 fields are JSON strings, for example \"priceCents\": \"1999\". Errors are google.rpc.Status objects.",
+    "description": "Public REST/JSON API of Merch Store. Envoy transcodes it to the gRPC services defined in contracts/proto. Field names are lowerCamelCase, and int64 fields are JSON strings, for example \"priceCents\": \"1999\". Errors are google.rpc.Status objects.",
     "title": "Merch Store API",
     "version": "v1"
   },

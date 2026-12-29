@@ -196,7 +196,7 @@ static_resources:
                         keycloak:
                           provider_name: keycloak
                   # REST/JSON to gRPC for the services with google.api.http
-                  # options (shared/README.md, "Services to transcode").
+                  # options (contracts/README.md, "Services to transcode").
                   - name: envoy.filters.http.grpc_json_transcoder
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.grpc_json_transcoder.v3.GrpcJsonTranscoder

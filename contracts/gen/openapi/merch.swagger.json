@@ -2,7 +2,7 @@
   "swagger": "2.0",
   "info": {
     "title": "Merch Store API",
-    "description": "Public REST/JSON API of Merch Store. Envoy transcodes it to the gRPC services defined in shared/proto. Field names are lowerCamelCase, and int64 fields are JSON strings, for example \"priceCents\": \"1999\". Errors are google.rpc.Status objects.",
+    "description": "Public REST/JSON API of Merch Store. Envoy transcodes it to the gRPC services defined in contracts/proto. Field names are lowerCamelCase, and int64 fields are JSON strings, for example \"priceCents\": \"1999\". Errors are google.rpc.Status objects.",
     "version": "v1"
   },
   "tags": [

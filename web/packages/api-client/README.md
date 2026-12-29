@@ -1,6 +1,6 @@
 # @merch-store/api-client
 
-Client of the external REST/JSON API for the Next.js server of the web apps (ADR 0017). Requests are sent with [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/); their paths, parameters and responses are typed by `schema.d.ts`, which [`openapi-typescript`](https://openapi-ts.dev/) generates from the OpenAPI 3 spec in [`shared/gen/openapi/merch.openapi.json`](../../../shared/gen/openapi/merch.openapi.json).
+Client of the external REST/JSON API for the Next.js server of the web apps (ADR 0017). Requests are sent with [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/); their paths, parameters and responses are typed by `schema.d.ts`, which [`openapi-typescript`](https://openapi-ts.dev/) generates from the OpenAPI 3 spec in [`contracts/gen/openapi/merch.openapi.json`](../../../contracts/gen/openapi/merch.openapi.json).
 
 ## Contents
 
@@ -44,14 +44,14 @@ A type of the schema is referenced in JSDoc:
 /** @typedef {import("@merch-store/api-client/schema").components["schemas"]["Product"]} Product */
 ```
 
-The API follows the proto3 JSON mapping ([`shared/openapi/README.md`](../../../shared/openapi/README.md#json-mapping)): `int64` fields are strings, and fields with default values may be missing. Convert prices and other values known to be safe integers with `int64ToNumber`; it returns `0` for a missing field and throws a `RangeError` for a value that is not a safe integer.
+The API follows the proto3 JSON mapping ([`contracts/openapi/README.md`](../../../contracts/openapi/README.md#json-mapping)): `int64` fields are strings, and fields with default values may be missing. Convert prices and other values known to be safe integers with `int64ToNumber`; it returns `0` for a missing field and throws a `RangeError` for a value that is not a safe integer.
 
 ## Regenerate the types
 
 After a change of the proto files:
 
 ```sh
-task shared:proto:gen   # proto → OpenAPI v2 and v3 specs
+task contracts:proto:gen   # proto → OpenAPI v2 and v3 specs
 task web:api:gen        # OpenAPI v3 spec → src/schema.d.ts
 ```
 
