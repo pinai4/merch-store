@@ -162,7 +162,7 @@ Envoy reads `envoy.yaml` and the descriptor set when it starts, and `compose:up`
 
 The API host is default deny ([§5.4](../../docs/architecture/README.md#54-authentication-and-authorization)): Envoy checks the access token of every request with the `jwt_authn` filter, except on the public routes, and passes the `Authorization` header on to the service, which verifies the token again. The marketplace and Keycloak hosts are not checked.
 
-- **Public routes** are listed in [`deploy/envoy/envoy.yaml`](../envoy/envoy.yaml), on the `api` virtual host, by method and path; the list is the only place to add one. Now: `GET /v1/products` and `GET /v1/products/{id}`.
+- **Public routes** are listed in [`deploy/envoy/envoy.yaml`](../envoy/envoy.yaml), on the `api` virtual host, by method and path; the list is the only place to add one. Now: `GET /v1/products`, `GET /v1/products/{id}` and `GET /v1/variants`.
 - **Token:** only from `Authorization: Bearer <token>`, issued by the `merch` realm (issuer `http://auth.merch.localhost:8080/realms/merch`) with the audience `merch-api`. `task compose:token` gives one.
 - **Errors** have a JSON `google.rpc.Status` body:
 
