@@ -73,4 +73,32 @@ describe("createApiClient", () => {
     expect(second.headers.get("Authorization")).toBe("Bearer second");
     expect(second.url).toBe(`${baseUrl}/v1/products/prd_1`);
   });
+
+  it("sends Guest-Id as a header parameter", async () => {
+    const client = createApiClient({ baseUrl });
+    const guestId = "5f0c6a52-6a0e-4a53-9a0b-0d9a3c1f7e21";
+
+    await client.PUT("/v1/cart/items/{sku}", {
+      params: {
+        header: { "Guest-Id": guestId },
+        path: { sku: "TSHIRT-BLK-M" },
+      },
+      body: { quantity: 3 },
+    });
+
+    const request = sentRequest();
+    expect(request.url).toBe(`${baseUrl}/v1/cart/items/TSHIRT-BLK-M`);
+    expect(request.headers.get("Guest-Id")).toBe(guestId);
+    expect(await request.json()).toEqual({ quantity: 3 });
+  });
+
+  it("requires Guest-Id for the merge in the types", async () => {
+    const client = createApiClient({ baseUrl });
+
+    // The type check fails if this call stops being an error.
+    // @ts-expect-error Guest-Id is missing.
+    await client.POST("/v1/cart:merge", {});
+
+    expect(sentRequest().url).toBe(`${baseUrl}/v1/cart:merge`);
+  });
 });

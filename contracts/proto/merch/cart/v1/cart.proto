@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package merch.cart.v1;
+
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+
+// CartService is the public API of the cart. It serves guests and logged-in
+// users with the same methods and is exposed as REST/JSON through Envoy
+// gRPC-JSON transcoding.
+//
+// With an access token the cart belongs to the user of the token. Without one
+// it belongs to the guest whose id, a UUID, is in the Guest-Id header (gRPC
+// metadata guest-id). When a request has both, the user's cart is used and
+// the header is ignored; only MergeCart reads both.
+//
+// Every method fails with UNAUTHENTICATED if the token is invalid or expired:
+// such a request is never treated as one of a guest. Every method except
+// MergeCart fails with INVALID_ARGUMENT if there is no token and Guest-Id is
+// missing or is not a UUID.
+//
+// A cart holds at most 50 different SKUs and at most 99 units of each. The
+// methods that change the cart return empty responses; read the result with
+// GetCart.
+service CartService {
+  // GetCart returns the items of the cart.
+  //
+  // A cart that does not exist or has expired is an empty cart, not an error.
+  rpc GetCart(GetCartRequest) returns (GetCartResponse) {
+    option (google.api.http) = {get: "/v1/cart"};
+  }
+
+  // AddCartItem adds a quantity of a SKU to the one already in the cart.
+  //
+  // It is not idempotent: a repeated call adds the quantity again. The result
+  // of a call is unknown after a timeout, a lost connection or any
+  // UNAVAILABLE, which can also mean that the connection to the cart service
+  // failed. Read the cart before repeating such a call.
+  //
+  // It fails with INVALID_ARGUMENT if sku is empty or quantity is below 1,
+  // with NOT_FOUND if the catalog has no such SKU, with FAILED_PRECONDITION if
+  // the cart would exceed one of its limits, and with UNAVAILABLE if the
+  // catalog cannot be reached. The cart is unchanged when the service itself
+  // reports one of these errors.
+  rpc AddCartItem(AddCartItemRequest) returns (AddCartItemResponse) {
+    option (google.api.http) = {
+      post: "/v1/cart/items"
+      body: "*"
+    };
+  }
+
+  // SetCartItemQuantity sets the exact quantity of a SKU that is in the cart.
+  //
+  // It fails with INVALID_ARGUMENT if quantity is below 1, with NOT_FOUND if
+  // the SKU is not in the cart, and with FAILED_PRECONDITION if quantity is
+  // above the limit of the cart. The cart is unchanged after each of these
+  // errors. To remove an item, use RemoveCartItem.
+  rpc SetCartItemQuantity(SetCartItemQuantityRequest) returns (SetCartItemQuantityResponse) {
+    option (google.api.http) = {
+      put: "/v1/cart/items/{sku}"
+      body: "*"
+    };
+  }
+
+  // RemoveCartItem removes a SKU from the cart.
+  //
+  // It succeeds when the SKU is not in the cart.
+  rpc RemoveCartItem(RemoveCartItemRequest) returns (RemoveCartItemResponse) {
+    option (google.api.http) = {delete: "/v1/cart/items/{sku}"};
+  }
+
+  // MergeCart merges the cart of the guest in Guest-Id into the cart of the
+  // user of the token, and deletes the guest cart.
+  //
+  // The quantities of a SKU that is in both carts are added up. All SKUs of
+  // the user's cart stay, and those of the guest are added in their order
+  // while there is room. What exceeds the limits of the cart is dropped
+  // without an error. A guest cart that does not exist or has expired is not
+  // an error, so a repeated merge changes nothing.
+  //
+  // It fails with UNAUTHENTICATED if there is no token, and with
+  // INVALID_ARGUMENT if Guest-Id is missing or is not a UUID.
+  rpc MergeCart(MergeCartRequest) returns (MergeCartResponse) {
+    option (google.api.http) = {post: "/v1/cart:merge"};
+  }
+}
+
+// GetCartRequest is empty: the token or the Guest-Id header identifies the
+// cart.
+message GetCartRequest {}
+
+// GetCartResponse holds the content of the cart.
+message GetCartResponse {
+  // Items of the cart, in the order they were added. Each SKU occurs once.
+  repeated CartItem items = 1;
+}
+
+// CartItem is a SKU in the cart and its quantity. The SKU identifies the item
+// within the cart. Titles and prices are not part of the cart: they come from
+// the catalog.
+message CartItem {
+  // Stock keeping unit of the variant, as in the catalog.
+  string sku = 1;
+
+  // Number of units, from 1 to 99.
+  int32 quantity = 2;
+}
+
+// AddCartItemRequest names the SKU to add and how many units of it.
+message AddCartItemRequest {
+  // Stock keeping unit of the variant to add, as in the catalog.
+  string sku = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Number of units to add to those already in the cart, at least 1.
+  int32 quantity = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// AddCartItemResponse is empty: read the cart with GetCart.
+message AddCartItemResponse {}
+
+// SetCartItemQuantityRequest holds the new quantity of an item of the cart.
+message SetCartItemQuantityRequest {
+  // Stock keeping unit of the item to change.
+  string sku = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // New number of units, from 1 to 99. It replaces the current one.
+  int32 quantity = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// SetCartItemQuantityResponse is empty: read the cart with GetCart.
+message SetCartItemQuantityResponse {}
+
+// RemoveCartItemRequest identifies the item to remove.
+message RemoveCartItemRequest {
+  // Stock keeping unit of the item to remove.
+  string sku = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// RemoveCartItemResponse is empty: read the cart with GetCart.
+message RemoveCartItemResponse {}
+
+// MergeCartRequest is empty: the token identifies the user's cart and the
+// Guest-Id header the guest cart.
+message MergeCartRequest {}
+
+// MergeCartResponse is empty: read the cart with GetCart.
+message MergeCartResponse {}

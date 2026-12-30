@@ -30,6 +30,10 @@ openapiOptions:
         #   security:
         #     - securityRequirement:
         #         bearer: {}
+        # An operation with an optional token lists no requirement either:
+        # the plugin drops the empty requirement that would mean "no token",
+        # and what is left would make the token required. Its 401 response
+        # describes the rule instead.
         securityDefinitions:
           security:
             bearer:
@@ -40,8 +44,11 @@ openapiOptions:
                 Access token issued by Keycloak (realm merch), sent as
                 "Authorization: Bearer <token>".
 
-  # Error responses an operation returns besides the generated default
-  # response. Each one is a google.rpc.Status with the matching gRPC code.
+  # Header parameters, security requirements and the error responses an
+  # operation returns besides the generated default response. Each error is a
+  # google.rpc.Status with the matching gRPC code. Envoy maps both
+  # INVALID_ARGUMENT and FAILED_PRECONDITION to 400; the code in the body tells
+  # them apart.
   method:
     - method: merch.catalog.v1.CatalogService.ListProducts
       option:
@@ -56,6 +63,155 @@ openapiOptions:
         responses:
           "404":
             description: No product has the given id (NOT_FOUND).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+    - method: merch.cart.v1.CartService.GetCart
+      option:
+        parameters:
+          headers:
+            - name: Guest-Id
+              type: STRING
+              format: uuid
+              description: >-
+                Id of the guest, a UUID. Required without an access token,
+                ignored with one.
+        responses:
+          "400":
+            description: >-
+              There is no token and Guest-Id is missing or is not a UUID
+              (INVALID_ARGUMENT).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+          "401":
+            description: >-
+              The token is invalid or expired (UNAUTHENTICATED). The token
+              is optional: a request without one is a request of a guest.
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+    - method: merch.cart.v1.CartService.AddCartItem
+      option:
+        parameters:
+          headers:
+            - name: Guest-Id
+              type: STRING
+              format: uuid
+              description: >-
+                Id of the guest, a UUID. Required without an access token,
+                ignored with one.
+        responses:
+          "400":
+            description: >-
+              sku is empty, quantity is below 1, or there is no token and
+              Guest-Id is missing or is not a UUID (INVALID_ARGUMENT, code
+              3); or the cart would hold more than 50 different SKUs or more
+              than 99 units of this one (FAILED_PRECONDITION, code 9).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+          "401":
+            description: >-
+              The token is invalid or expired (UNAUTHENTICATED). The token
+              is optional: a request without one is a request of a guest.
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+          "404":
+            description: >-
+              The catalog has no such SKU (NOT_FOUND).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+          "503":
+            description: >-
+              The catalog cannot be reached, and the cart is unchanged; or
+              the connection to the cart service failed, and the result is
+              unknown (UNAVAILABLE). Read the cart before repeating the
+              request.
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+    - method: merch.cart.v1.CartService.SetCartItemQuantity
+      option:
+        parameters:
+          headers:
+            - name: Guest-Id
+              type: STRING
+              format: uuid
+              description: >-
+                Id of the guest, a UUID. Required without an access token,
+                ignored with one.
+        responses:
+          "400":
+            description: >-
+              quantity is below 1, or there is no token and Guest-Id is
+              missing or is not a UUID (INVALID_ARGUMENT, code 3); or
+              quantity is above 99 (FAILED_PRECONDITION, code 9).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+          "401":
+            description: >-
+              The token is invalid or expired (UNAUTHENTICATED). The token
+              is optional: a request without one is a request of a guest.
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+          "404":
+            description: >-
+              The SKU is not in the cart (NOT_FOUND).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+    - method: merch.cart.v1.CartService.RemoveCartItem
+      option:
+        parameters:
+          headers:
+            - name: Guest-Id
+              type: STRING
+              format: uuid
+              description: >-
+                Id of the guest, a UUID. Required without an access token,
+                ignored with one.
+        responses:
+          "400":
+            description: >-
+              There is no token and Guest-Id is missing or is not a UUID
+              (INVALID_ARGUMENT).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+          "401":
+            description: >-
+              The token is invalid or expired (UNAUTHENTICATED). The token
+              is optional: a request without one is a request of a guest.
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+    - method: merch.cart.v1.CartService.MergeCart
+      option:
+        security:
+          - securityRequirement:
+              bearer: {}
+        parameters:
+          headers:
+            - name: Guest-Id
+              type: STRING
+              format: uuid
+              required: true
+              description: Id of the guest whose cart is merged, a UUID.
+        responses:
+          "400":
+            description: >-
+              Guest-Id is missing or is not a UUID (INVALID_ARGUMENT).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
+          "401":
+            description: >-
+              The token is missing, invalid or expired (UNAUTHENTICATED).
             schema:
               jsonSchema:
                 ref: .google.rpc.Status
@@ -75,3 +231,21 @@ openapiOptions:
         example: >-
           {"sku": "TSHIRT-BLK-M", "attributes": {"size": "M", "colour": "black"},
           "priceCents": "1999"}
+    - message: merch.cart.v1.GetCartResponse
+      option:
+        example: >-
+          {"items": [{"sku": "TSHIRT-BLK-M", "quantity": 2},
+          {"sku": "MUG-WHT", "quantity": 1}]}
+    - message: merch.cart.v1.CartItem
+      option:
+        example: >-
+          {"sku": "TSHIRT-BLK-M", "quantity": 2}
+    - message: merch.cart.v1.AddCartItemRequest
+      option:
+        example: >-
+          {"sku": "TSHIRT-BLK-M", "quantity": 1}
+    # The body of the REST request; the SKU is in the path.
+    - message: merch.cart.v1.SetCartItemQuantityRequest
+      option:
+        example: >-
+          {"quantity": 3}

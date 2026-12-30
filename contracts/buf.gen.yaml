@@ -39,8 +39,9 @@ plugins:
   # OpenAPI 3 spec derived from it, merch.openapi.json (see clean above).
   # Schemas are named after the message (Product), not package + message
   # (v1Product), as long as the name is unique. Title, version, security
-  # definitions, error responses and examples come from openapiv2.config.yaml;
-  # its path is relative to contracts/, where `task contracts:proto:gen` runs buf.
+  # definitions, header parameters, error responses and examples come from
+  # openapiv2.config.yaml; its path is relative to contracts/, where
+  # `task contracts:proto:gen` runs buf.
   # strategy: all runs the plugin once with every proto file. With the default
   # strategy (directory), buf runs it once per proto package directory: a run
   # that does not include merch/catalog/v1/catalog.proto fails because
