@@ -9,9 +9,403 @@
     {
       "description": "CatalogService is the public read API of the catalog: the products shown on\nthe marketplace and their variants. It is exposed as REST/JSON through Envoy\ngRPC-JSON transcoding.",
       "name": "CatalogService"
+    },
+    {
+      "description": "CartService is the public API of the cart. It serves guests and logged-in\nusers with the same methods and is exposed as REST/JSON through Envoy\ngRPC-JSON transcoding.\n\nWith an access token the cart belongs to the user of the token. Without one\nit belongs to the guest whose id, a UUID, is in the Guest-Id header (gRPC\nmetadata guest-id). When a request has both, the user's cart is used and\nthe header is ignored; only MergeCart reads both.\n\nEvery method fails with UNAUTHENTICATED if the token is invalid or expired:\nsuch a request is never treated as one of a guest. Every method except\nMergeCart fails with INVALID_ARGUMENT if there is no token and Guest-Id is\nmissing or is not a UUID.\n\nA cart holds at most 50 different SKUs and at most 99 units of each. The\nmethods that change the cart return empty responses; read the result with\nGetCart.",
+      "name": "CartService"
     }
   ],
   "paths": {
+    "/v1/cart": {
+      "get": {
+        "description": "A cart that does not exist or has expired is an empty cart, not an error.",
+        "operationId": "CartService_GetCart",
+        "parameters": [
+          {
+            "description": "Id of the guest, a UUID. Required without an access token, ignored with one.",
+            "in": "header",
+            "name": "Guest-Id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCartResponse"
+                }
+              }
+            },
+            "description": "A successful response."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "There is no token and Guest-Id is missing or is not a UUID (INVALID_ARGUMENT)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "The token is invalid or expired (UNAUTHENTICATED). The token is optional: a request without one is a request of a guest."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "An unexpected error response."
+          }
+        },
+        "summary": "GetCart returns the items of the cart.",
+        "tags": [
+          "CartService"
+        ]
+      }
+    },
+    "/v1/cart/items": {
+      "post": {
+        "description": "It is not idempotent: a repeated call adds the quantity again. The result\nof a call is unknown after a timeout, a lost connection or any\nUNAVAILABLE, which can also mean that the connection to the cart service\nfailed. Read the cart before repeating such a call.\n\nIt fails with INVALID_ARGUMENT if sku is empty or quantity is below 1,\nwith NOT_FOUND if the catalog has no such SKU, with FAILED_PRECONDITION if\nthe cart would exceed one of its limits, and with UNAVAILABLE if the\ncatalog cannot be reached. The cart is unchanged when the service itself\nreports one of these errors.",
+        "operationId": "CartService_AddCartItem",
+        "parameters": [
+          {
+            "description": "Id of the guest, a UUID. Required without an access token, ignored with one.",
+            "in": "header",
+            "name": "Guest-Id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCartItemRequest"
+              }
+            }
+          },
+          "description": "AddCartItemRequest names the SKU to add and how many units of it.",
+          "required": true,
+          "x-originalParamName": "body"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddCartItemResponse"
+                }
+              }
+            },
+            "description": "A successful response."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "sku is empty, quantity is below 1, or there is no token and Guest-Id is missing or is not a UUID (INVALID_ARGUMENT, code 3); or the cart would hold more than 50 different SKUs or more than 99 units of this one (FAILED_PRECONDITION, code 9)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "The token is invalid or expired (UNAUTHENTICATED). The token is optional: a request without one is a request of a guest."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "The catalog has no such SKU (NOT_FOUND)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "The catalog cannot be reached, and the cart is unchanged; or the connection to the cart service failed, and the result is unknown (UNAVAILABLE). Read the cart before repeating the request."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "An unexpected error response."
+          }
+        },
+        "summary": "AddCartItem adds a quantity of a SKU to the one already in the cart.",
+        "tags": [
+          "CartService"
+        ]
+      }
+    },
+    "/v1/cart/items/{sku}": {
+      "delete": {
+        "description": "It succeeds when the SKU is not in the cart.",
+        "operationId": "CartService_RemoveCartItem",
+        "parameters": [
+          {
+            "description": "Stock keeping unit of the item to remove.",
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the guest, a UUID. Required without an access token, ignored with one.",
+            "in": "header",
+            "name": "Guest-Id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveCartItemResponse"
+                }
+              }
+            },
+            "description": "A successful response."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "There is no token and Guest-Id is missing or is not a UUID (INVALID_ARGUMENT)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "The token is invalid or expired (UNAUTHENTICATED). The token is optional: a request without one is a request of a guest."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "An unexpected error response."
+          }
+        },
+        "summary": "RemoveCartItem removes a SKU from the cart.",
+        "tags": [
+          "CartService"
+        ]
+      },
+      "put": {
+        "description": "It fails with INVALID_ARGUMENT if quantity is below 1, with NOT_FOUND if\nthe SKU is not in the cart, and with FAILED_PRECONDITION if quantity is\nabove the limit of the cart. The cart is unchanged after each of these\nerrors. To remove an item, use RemoveCartItem.",
+        "operationId": "CartService_SetCartItemQuantity",
+        "parameters": [
+          {
+            "description": "Stock keeping unit of the item to change.",
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the guest, a UUID. Required without an access token, ignored with one.",
+            "in": "header",
+            "name": "Guest-Id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCartItemQuantityBody"
+              }
+            }
+          },
+          "required": true,
+          "x-originalParamName": "body"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetCartItemQuantityResponse"
+                }
+              }
+            },
+            "description": "A successful response."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "quantity is below 1, or there is no token and Guest-Id is missing or is not a UUID (INVALID_ARGUMENT, code 3); or quantity is above 99 (FAILED_PRECONDITION, code 9)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "The token is invalid or expired (UNAUTHENTICATED). The token is optional: a request without one is a request of a guest."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "The SKU is not in the cart (NOT_FOUND)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "An unexpected error response."
+          }
+        },
+        "summary": "SetCartItemQuantity sets the exact quantity of a SKU that is in the cart.",
+        "tags": [
+          "CartService"
+        ]
+      }
+    },
+    "/v1/cart:merge": {
+      "post": {
+        "description": "The quantities of a SKU that is in both carts are added up. All SKUs of\nthe user's cart stay, and those of the guest are added in their order\nwhile there is room. What exceeds the limits of the cart is dropped\nwithout an error. A guest cart that does not exist or has expired is not\nan error, so a repeated merge changes nothing.\n\nIt fails with UNAUTHENTICATED if there is no token, and with\nINVALID_ARGUMENT if Guest-Id is missing or is not a UUID.",
+        "operationId": "CartService_MergeCart",
+        "parameters": [
+          {
+            "description": "Id of the guest whose cart is merged, a UUID.",
+            "in": "header",
+            "name": "Guest-Id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeCartResponse"
+                }
+              }
+            },
+            "description": "A successful response."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Guest-Id is missing or is not a UUID (INVALID_ARGUMENT)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "The token is missing, invalid or expired (UNAUTHENTICATED)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "An unexpected error response."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "MergeCart merges the cart of the guest in Guest-Id into the cart of the\nuser of the token, and deletes the guest cart.",
+        "tags": [
+          "CartService"
+        ]
+      }
+    },
     "/v1/products": {
       "get": {
         "description": "Products are ordered by the server. A page is selected by its number in\npage. A page after the last one has no products and is not an error. It\nfails with INVALID_ARGUMENT if page_size or page is negative.",
@@ -130,11 +524,82 @@
   },
   "components": {
     "schemas": {
+      "AddCartItemRequest": {
+        "description": "AddCartItemRequest names the SKU to add and how many units of it.",
+        "example": {
+          "quantity": 1,
+          "sku": "TSHIRT-BLK-M"
+        },
+        "properties": {
+          "quantity": {
+            "description": "Number of units to add to those already in the cart, at least 1.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "sku": {
+            "description": "Stock keeping unit of the variant to add, as in the catalog.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "AddCartItemResponse": {
+        "description": "AddCartItemResponse is empty: read the cart with GetCart.",
+        "type": "object"
+      },
       "Any": {
         "additionalProperties": true,
         "properties": {
           "@type": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CartItem": {
+        "description": "CartItem is a SKU in the cart and its quantity. The SKU identifies the item\nwithin the cart. Titles and prices are not part of the cart: they come from\nthe catalog.",
+        "example": {
+          "quantity": 2,
+          "sku": "TSHIRT-BLK-M"
+        },
+        "properties": {
+          "quantity": {
+            "description": "Number of units, from 1 to 99.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "sku": {
+            "description": "Stock keeping unit of the variant, as in the catalog.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GetCartResponse": {
+        "description": "GetCartResponse holds the content of the cart.",
+        "example": {
+          "items": [
+            {
+              "quantity": 2,
+              "sku": "TSHIRT-BLK-M"
+            },
+            {
+              "quantity": 1,
+              "sku": "MUG-WHT"
+            }
+          ]
+        },
+        "properties": {
+          "items": {
+            "description": "Items of the cart, in the order they were added. Each SKU occurs once.",
+            "items": {
+              "$ref": "#/components/schemas/CartItem"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -164,6 +629,10 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "MergeCartResponse": {
+        "description": "MergeCartResponse is empty: read the cart with GetCart.",
         "type": "object"
       },
       "Product": {
@@ -204,6 +673,31 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "RemoveCartItemResponse": {
+        "description": "RemoveCartItemResponse is empty: read the cart with GetCart.",
+        "type": "object"
+      },
+      "SetCartItemQuantityBody": {
+        "description": "SetCartItemQuantityRequest holds the new quantity of an item of the cart.",
+        "example": {
+          "quantity": 3
+        },
+        "properties": {
+          "quantity": {
+            "description": "New number of units, from 1 to 99. It replaces the current one.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "SetCartItemQuantityResponse": {
+        "description": "SetCartItemQuantityResponse is empty: read the cart with GetCart.",
         "type": "object"
       },
       "Status": {

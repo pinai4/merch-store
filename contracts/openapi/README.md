@@ -24,7 +24,7 @@ the client types are committed, and the generated-code checks in CI fail when
 any of them differs from the proto sources.
 
 What proto does not carry (the API title and version, security definitions,
-error responses, examples) is set in
+header parameters, error responses, examples) is set in
 [`../openapiv2.config.yaml`](../openapiv2.config.yaml), the configuration of
 `protoc-gen-openapiv2`. The proto files import no OpenAPI options.
 
