@@ -112,3 +112,34 @@ func (r *ProductReader) GetProduct(ctx context.Context, id string) (usecase.Prod
 	}
 	return p, nil
 }
+
+// getVariants selects the variants with the SKUs $1 with their products, one
+// row per variant.
+const getVariants = `
+	SELECT v.sku, v.attributes, v.price_cents, p.id::text, p.title
+	FROM variants v
+	JOIN products p ON p.id = v.product_id
+	WHERE v.sku = ANY($1::text[])
+	ORDER BY v.sku`
+
+// GetVariants implements usecase.ProductReader.
+func (r *ProductReader) GetVariants(ctx context.Context, skus []string) ([]usecase.ProductVariantView, error) {
+	rows, err := r.pool.Query(ctx, getVariants, skus)
+	if err != nil {
+		return nil, fmt.Errorf("select variants: %w", err)
+	}
+	defer rows.Close()
+
+	var variants []usecase.ProductVariantView
+	for rows.Next() {
+		var v usecase.ProductVariantView
+		if err := rows.Scan(&v.SKU, &v.Attributes, &v.PriceCents, &v.ProductID, &v.ProductTitle); err != nil {
+			return nil, fmt.Errorf("select variants: %w", err)
+		}
+		variants = append(variants, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("select variants: %w", err)
+	}
+	return variants, nil
+}

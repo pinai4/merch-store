@@ -21,6 +21,7 @@ type readerCall struct {
 	offset int
 	limit  int
 	id     string
+	skus   []string
 }
 
 func (f *fakeReader) ListProducts(_ context.Context, offset, limit int) ([]usecase.ProductView, error) {
@@ -48,6 +49,22 @@ func (f *fakeReader) GetProduct(_ context.Context, id string) (usecase.ProductVi
 		return usecase.ProductView{}, usecase.ErrNotFound
 	}
 	return f.products[i], nil
+}
+
+func (f *fakeReader) GetVariants(_ context.Context, skus []string) ([]usecase.ProductVariantView, error) {
+	f.calls = append(f.calls, readerCall{skus: skus})
+	if f.err != nil {
+		return nil, f.err
+	}
+	var variants []usecase.ProductVariantView
+	for _, p := range f.products {
+		for _, v := range p.Variants {
+			if slices.Contains(skus, v.SKU) {
+				variants = append(variants, usecase.ProductVariantView{VariantView: v, ProductID: p.ID, ProductTitle: p.Title})
+			}
+		}
+	}
+	return variants, nil
 }
 
 // newProducts returns n products with UUID ids in ascending order.

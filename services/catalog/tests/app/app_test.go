@@ -63,6 +63,10 @@ func TestApp(t *testing.T) {
 
 		_, err = catalog.GetProduct(t.Context(), &catalogv1.GetProductRequest{Id: "01980a5c-1c00-7000-8000-000000000001"})
 		assert.Equal(t, codes.NotFound, status.Code(err))
+
+		variants, err := catalog.GetVariants(t.Context(), &catalogv1.GetVariantsRequest{Skus: []string{"NOPE"}})
+		require.NoError(t, err)
+		assert.Empty(t, variants.GetVariants())
 	})
 
 	t.Run("a malformed product id is InvalidArgument", func(t *testing.T) {
@@ -76,6 +80,13 @@ func TestApp(t *testing.T) {
 		catalog := catalogv1.NewCatalogServiceClient(conn)
 
 		_, err := catalog.ListProducts(t.Context(), &catalogv1.ListProductsRequest{Page: -1})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	})
+
+	t.Run("no SKU is InvalidArgument", func(t *testing.T) {
+		catalog := catalogv1.NewCatalogServiceClient(conn)
+
+		_, err := catalog.GetVariants(t.Context(), &catalogv1.GetVariantsRequest{})
 		assert.Equal(t, codes.InvalidArgument, status.Code(err))
 	})
 

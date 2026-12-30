@@ -155,6 +155,7 @@ func newGRPCServer(ctx context.Context, cfg Config, log *slog.Logger, c *closer.
 	catalogv1.RegisterCatalogServiceServer(srv.GRPC(), grpcv1.NewCatalogServer(
 		usecase.NewListProductsHandler(products),
 		usecase.NewGetProductHandler(products),
+		usecase.NewGetVariantsHandler(products),
 	))
 
 	if err := policy.Check(srv.GRPC().GetServiceInfo()); err != nil {

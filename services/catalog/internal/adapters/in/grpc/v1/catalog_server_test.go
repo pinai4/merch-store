@@ -18,7 +18,8 @@ import (
 )
 
 // stubReader returns the same products, or err, on every call. GetProduct
-// returns the first product, or ErrNotFound when there is none.
+// returns the first product, or ErrNotFound when there is none; GetVariants
+// returns the variants of all products.
 type stubReader struct {
 	products []usecase.ProductView
 	err      error
@@ -42,8 +43,22 @@ func (s stubReader) GetProduct(context.Context, string) (usecase.ProductView, er
 	return s.products[0], nil
 }
 
+func (s stubReader) GetVariants(context.Context, []string) ([]usecase.ProductVariantView, error) {
+	var variants []usecase.ProductVariantView
+	for _, p := range s.products {
+		for _, v := range p.Variants {
+			variants = append(variants, usecase.ProductVariantView{VariantView: v, ProductID: p.ID, ProductTitle: p.Title})
+		}
+	}
+	return variants, s.err
+}
+
 func newServer(r usecase.ProductReader) *grpcv1.CatalogServer {
-	return grpcv1.NewCatalogServer(usecase.NewListProductsHandler(r), usecase.NewGetProductHandler(r))
+	return grpcv1.NewCatalogServer(
+		usecase.NewListProductsHandler(r),
+		usecase.NewGetProductHandler(r),
+		usecase.NewGetVariantsHandler(r),
+	)
 }
 
 // mug is a product with two variants, and mugMessage its message.
@@ -188,6 +203,66 @@ func TestCatalogServer_GetProductErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := newServer(tt.reader).GetProduct(t.Context(), tt.req)
+			require.Error(t, err)
+
+			st, ok := status.FromError(err)
+			require.True(t, ok, "the error carries a gRPC status")
+			assert.Equal(t, tt.wantCode, st.Code())
+			assert.Equal(t, tt.wantMessage, st.Message())
+
+			assert.Contains(t, err.Error(), tt.wantLogged)
+		})
+	}
+}
+
+func TestCatalogServer_GetVariants(t *testing.T) {
+	srv := newServer(stubReader{products: []usecase.ProductView{mug}})
+
+	resp, err := srv.GetVariants(t.Context(), &catalogv1.GetVariantsRequest{Skus: []string{"MUG-BLACK", "MUG-WHITE"}})
+	require.NoError(t, err)
+
+	want := &catalogv1.GetVariantsResponse{Variants: []*catalogv1.ProductVariant{
+		{Variant: mugMessage.GetVariants()[0], ProductId: mug.ID, ProductTitle: "Gopher Mug"},
+		{Variant: mugMessage.GetVariants()[1], ProductId: mug.ID, ProductTitle: "Gopher Mug"},
+	}}
+	assert.Truef(t, proto.Equal(want, resp), "got %v", resp)
+}
+
+func TestCatalogServer_GetVariantsErrors(t *testing.T) {
+	tests := []struct {
+		name        string
+		reader      stubReader
+		req         *catalogv1.GetVariantsRequest
+		wantCode    codes.Code
+		wantMessage string
+		wantLogged  string
+	}{
+		{
+			name:        "no SKU",
+			req:         &catalogv1.GetVariantsRequest{},
+			wantCode:    codes.InvalidArgument,
+			wantMessage: "invalid argument: at least one SKU is required",
+			wantLogged:  "at least one SKU is required",
+		},
+		{
+			name:        "too many SKUs",
+			req:         &catalogv1.GetVariantsRequest{Skus: make([]string, 51)},
+			wantCode:    codes.InvalidArgument,
+			wantMessage: "invalid argument: at most 50 SKUs are allowed, got 51",
+			wantLogged:  "at most 50 SKUs are allowed",
+		},
+		{
+			name:        "a failure of the database",
+			reader:      stubReader{err: errors.New("password authentication failed for user catalog")},
+			req:         &catalogv1.GetVariantsRequest{Skus: []string{"MUG-WHITE"}},
+			wantCode:    codes.Internal,
+			wantMessage: "internal error",
+			wantLogged:  "get variants: password authentication failed for user catalog",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := newServer(tt.reader).GetVariants(t.Context(), tt.req)
 			require.Error(t, err)
 
 			st, ok := status.FromError(err)
