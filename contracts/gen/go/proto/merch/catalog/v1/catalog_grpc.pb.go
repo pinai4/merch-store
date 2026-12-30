@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	CatalogService_ListProducts_FullMethodName = "/merch.catalog.v1.CatalogService/ListProducts"
 	CatalogService_GetProduct_FullMethodName   = "/merch.catalog.v1.CatalogService/GetProduct"
+	CatalogService_GetVariants_FullMethodName  = "/merch.catalog.v1.CatalogService/GetVariants"
 )
 
 // CatalogServiceClient is the client API for CatalogService service.
@@ -41,6 +42,13 @@ type CatalogServiceClient interface {
 	//
 	// It fails with NOT_FOUND if no product has the given id.
 	GetProduct(ctx context.Context, in *GetProductRequest, opts ...grpc.CallOption) (*GetProductResponse, error)
+	// GetVariants returns the variants with the given SKUs, each with the id and
+	// the title of its product.
+	//
+	// A SKU that does not exist is left out of the response and is not an
+	// error. A repeated SKU is returned once. It fails with INVALID_ARGUMENT if
+	// the request has no SKU or more than 50, repeated ones included.
+	GetVariants(ctx context.Context, in *GetVariantsRequest, opts ...grpc.CallOption) (*GetVariantsResponse, error)
 }
 
 type catalogServiceClient struct {
@@ -71,6 +79,16 @@ func (c *catalogServiceClient) GetProduct(ctx context.Context, in *GetProductReq
 	return out, nil
 }
 
+func (c *catalogServiceClient) GetVariants(ctx context.Context, in *GetVariantsRequest, opts ...grpc.CallOption) (*GetVariantsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetVariantsResponse)
+	err := c.cc.Invoke(ctx, CatalogService_GetVariants_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CatalogServiceServer is the server API for CatalogService service.
 // All implementations must embed UnimplementedCatalogServiceServer
 // for forward compatibility.
@@ -89,6 +107,13 @@ type CatalogServiceServer interface {
 	//
 	// It fails with NOT_FOUND if no product has the given id.
 	GetProduct(context.Context, *GetProductRequest) (*GetProductResponse, error)
+	// GetVariants returns the variants with the given SKUs, each with the id and
+	// the title of its product.
+	//
+	// A SKU that does not exist is left out of the response and is not an
+	// error. A repeated SKU is returned once. It fails with INVALID_ARGUMENT if
+	// the request has no SKU or more than 50, repeated ones included.
+	GetVariants(context.Context, *GetVariantsRequest) (*GetVariantsResponse, error)
 	mustEmbedUnimplementedCatalogServiceServer()
 }
 
@@ -104,6 +129,9 @@ func (UnimplementedCatalogServiceServer) ListProducts(context.Context, *ListProd
 }
 func (UnimplementedCatalogServiceServer) GetProduct(context.Context, *GetProductRequest) (*GetProductResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetProduct not implemented")
+}
+func (UnimplementedCatalogServiceServer) GetVariants(context.Context, *GetVariantsRequest) (*GetVariantsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetVariants not implemented")
 }
 func (UnimplementedCatalogServiceServer) mustEmbedUnimplementedCatalogServiceServer() {}
 func (UnimplementedCatalogServiceServer) testEmbeddedByValue()                        {}
@@ -162,6 +190,24 @@ func _CatalogService_GetProduct_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CatalogService_GetVariants_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetVariantsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CatalogServiceServer).GetVariants(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CatalogService_GetVariants_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CatalogServiceServer).GetVariants(ctx, req.(*GetVariantsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CatalogService_ServiceDesc is the grpc.ServiceDesc for CatalogService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -176,6 +222,10 @@ var CatalogService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetProduct",
 			Handler:    _CatalogService_GetProduct_Handler,
+		},
+		{
+			MethodName: "GetVariants",
+			Handler:    _CatalogService_GetVariants_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

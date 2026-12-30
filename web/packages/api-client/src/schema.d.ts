@@ -150,6 +150,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetVariants returns the variants with the given SKUs, each with the id and
+         *     the title of its product.
+         * @description A SKU that does not exist is left out of the response and is not an
+         *     error. A repeated SKU is returned once. It fails with INVALID_ARGUMENT if
+         *     the request has no SKU or more than 50, repeated ones included.
+         */
+        get: operations["CatalogService_GetVariants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -218,6 +241,14 @@ export interface components {
         GetProductResponse: {
             product?: components["schemas"]["Product"];
         };
+        /** @description GetVariantsResponse holds the variants that exist. */
+        GetVariantsResponse: {
+            /**
+             * @description Variants found, ordered by SKU and not as in the request: match them by
+             *     variant.sku.
+             */
+            variants?: components["schemas"]["ProductVariant"][];
+        };
         /** @description ListProductsResponse is one page of products. */
         ListProductsResponse: {
             /** @description Products of this page. */
@@ -261,6 +292,28 @@ export interface components {
              *     colour. A product shown on the marketplace has at least one variant.
              */
             variants?: components["schemas"]["Variant"][];
+        };
+        /**
+         * @description ProductVariant is a variant together with the product it belongs to.
+         * @example {
+         *       "productId": "prd_01HZX3K9Q2",
+         *       "productTitle": "Logo T-shirt",
+         *       "variant": {
+         *         "attributes": {
+         *           "colour": "black",
+         *           "size": "M"
+         *         },
+         *         "priceCents": "1999",
+         *         "sku": "TSHIRT-BLK-M"
+         *       }
+         *     }
+         */
+        ProductVariant: {
+            /** @description Identifier of the product, as in Product.id. */
+            productId?: string;
+            /** @description Display name of the product, as in Product.title. */
+            productTitle?: string;
+            variant?: components["schemas"]["Variant"];
         };
         /** @description RemoveCartItemResponse is empty: read the cart with GetCart. */
         RemoveCartItemResponse: Record<string, never>;
@@ -692,6 +745,47 @@ export interface operations {
             };
             /** @description No product has the given id (NOT_FOUND). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
+                };
+            };
+        };
+    };
+    CatalogService_GetVariants: {
+        parameters: {
+            query: {
+                /** @description Stock keeping units of the variants, from 1 to 50. */
+                skus: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetVariantsResponse"];
+                };
+            };
+            /** @description skus is empty or has more than 50 values, repeated ones included (INVALID_ARGUMENT). */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -24,6 +24,16 @@ service CatalogService {
   rpc GetProduct(GetProductRequest) returns (GetProductResponse) {
     option (google.api.http) = {get: "/v1/products/{id}"};
   }
+
+  // GetVariants returns the variants with the given SKUs, each with the id and
+  // the title of its product.
+  //
+  // A SKU that does not exist is left out of the response and is not an
+  // error. A repeated SKU is returned once. It fails with INVALID_ARGUMENT if
+  // the request has no SKU or more than 50, repeated ones included.
+  rpc GetVariants(GetVariantsRequest) returns (GetVariantsResponse) {
+    option (google.api.http) = {get: "/v1/variants"};
+  }
 }
 
 // ListProductsRequest selects one page of products.
@@ -63,6 +73,31 @@ message GetProductRequest {
 message GetProductResponse {
   // The product with all its variants.
   Product product = 1;
+}
+
+// GetVariantsRequest lists the variants to return.
+message GetVariantsRequest {
+  // Stock keeping units of the variants, from 1 to 50.
+  repeated string skus = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// GetVariantsResponse holds the variants that exist.
+message GetVariantsResponse {
+  // Variants found, ordered by SKU and not as in the request: match them by
+  // variant.sku.
+  repeated ProductVariant variants = 1;
+}
+
+// ProductVariant is a variant together with the product it belongs to.
+message ProductVariant {
+  // The variant.
+  Variant variant = 1;
+
+  // Identifier of the product, as in Product.id.
+  string product_id = 2;
+
+  // Display name of the product, as in Product.title.
+  string product_title = 3;
 }
 
 // Product is an item of the catalog. It is sold as one or more variants, and
