@@ -6,11 +6,12 @@ import (
 )
 
 // Policy returns the access rules of the methods of merch.catalog.v1. The
-// product listing is public: guests browse the catalog
+// whole API is public: guests browse the catalog
 // (docs/architecture/README.md §5.4).
 func Policy() auth.Policy {
 	return auth.Policy{
 		catalogv1.CatalogService_ListProducts_FullMethodName: auth.Public(),
 		catalogv1.CatalogService_GetProduct_FullMethodName:   auth.Public(),
+		catalogv1.CatalogService_GetVariants_FullMethodName:  auth.Public(),
 	}
 }

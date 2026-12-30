@@ -14,12 +14,17 @@ type CatalogServer struct {
 
 	listProducts *usecase.ListProductsHandler
 	getProduct   *usecase.GetProductHandler
+	getVariants  *usecase.GetVariantsHandler
 }
 
 // NewCatalogServer returns the CatalogService server on the use case
 // handlers.
-func NewCatalogServer(listProducts *usecase.ListProductsHandler, getProduct *usecase.GetProductHandler) *CatalogServer {
-	return &CatalogServer{listProducts: listProducts, getProduct: getProduct}
+func NewCatalogServer(
+	listProducts *usecase.ListProductsHandler,
+	getProduct *usecase.GetProductHandler,
+	getVariants *usecase.GetVariantsHandler,
+) *CatalogServer {
+	return &CatalogServer{listProducts: listProducts, getProduct: getProduct, getVariants: getVariants}
 }
 
 // ListProducts returns a page of products.
@@ -51,20 +56,43 @@ func (s *CatalogServer) GetProduct(ctx context.Context, req *catalogv1.GetProduc
 	return &catalogv1.GetProductResponse{Product: toProduct(p)}, nil
 }
 
+// GetVariants returns the variants with the requested SKUs and their products.
+func (s *CatalogServer) GetVariants(ctx context.Context, req *catalogv1.GetVariantsRequest) (*catalogv1.GetVariantsResponse, error) {
+	found, err := s.getVariants.Handle(ctx, usecase.GetVariantsQuery{SKUs: req.GetSkus()})
+	if err != nil {
+		return nil, toStatus(err)
+	}
+
+	variants := make([]*catalogv1.ProductVariant, len(found))
+	for i, v := range found {
+		variants[i] = &catalogv1.ProductVariant{
+			Variant:      toVariant(v.VariantView),
+			ProductId:    v.ProductID,
+			ProductTitle: v.ProductTitle,
+		}
+	}
+	return &catalogv1.GetVariantsResponse{Variants: variants}, nil
+}
+
 // toProduct converts a product read model to its message.
 func toProduct(p usecase.ProductView) *catalogv1.Product {
 	variants := make([]*catalogv1.Variant, len(p.Variants))
 	for i, v := range p.Variants {
-		variants[i] = &catalogv1.Variant{
-			Sku:        v.SKU,
-			Attributes: v.Attributes,
-			PriceCents: v.PriceCents,
-		}
+		variants[i] = toVariant(v)
 	}
 	return &catalogv1.Product{
 		Id:          p.ID,
 		Title:       p.Title,
 		Description: p.Description,
 		Variants:    variants,
+	}
+}
+
+// toVariant converts a variant read model to its message.
+func toVariant(v usecase.VariantView) *catalogv1.Variant {
+	return &catalogv1.Variant{
+		Sku:        v.SKU,
+		Attributes: v.Attributes,
+		PriceCents: v.PriceCents,
 	}
 }

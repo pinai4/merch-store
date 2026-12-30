@@ -66,6 +66,16 @@ openapiOptions:
             schema:
               jsonSchema:
                 ref: .google.rpc.Status
+    - method: merch.catalog.v1.CatalogService.GetVariants
+      option:
+        responses:
+          "400":
+            description: >-
+              skus is empty or has more than 50 values, repeated ones included
+              (INVALID_ARGUMENT).
+            schema:
+              jsonSchema:
+                ref: .google.rpc.Status
     - method: merch.cart.v1.CartService.GetCart
       option:
         parameters:
@@ -231,6 +241,13 @@ openapiOptions:
         example: >-
           {"sku": "TSHIRT-BLK-M", "attributes": {"size": "M", "colour": "black"},
           "priceCents": "1999"}
+    - message: merch.catalog.v1.ProductVariant
+      option:
+        example: >-
+          {"variant": {"sku": "TSHIRT-BLK-M",
+          "attributes": {"size": "M", "colour": "black"},
+          "priceCents": "1999"}, "productId": "prd_01HZX3K9Q2",
+          "productTitle": "Logo T-shirt"}
     - message: merch.cart.v1.GetCartResponse
       option:
         example: >-

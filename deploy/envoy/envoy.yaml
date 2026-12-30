@@ -116,6 +116,11 @@ static_resources:
                             headers: [{ name: ":method", string_match: { exact: GET } }]
                           route: { cluster: catalog }
                           typed_per_filter_config: *public
+                        - match:
+                            path: "/v1/variants"
+                            headers: [{ name: ":method", string_match: { exact: GET } }]
+                          route: { cluster: catalog }
+                          typed_per_filter_config: *public
                         # Everything else, with a JWT.
                         - match: { prefix: "/" }
                           route: { cluster: catalog }

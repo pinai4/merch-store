@@ -520,6 +520,64 @@
           "CatalogService"
         ]
       }
+    },
+    "/v1/variants": {
+      "get": {
+        "description": "A SKU that does not exist is left out of the response and is not an\nerror. A repeated SKU is returned once. It fails with INVALID_ARGUMENT if\nthe request has no SKU or more than 50, repeated ones included.",
+        "operationId": "CatalogService_GetVariants",
+        "parameters": [
+          {
+            "description": "Stock keeping units of the variants, from 1 to 50.",
+            "explode": true,
+            "in": "query",
+            "name": "skus",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetVariantsResponse"
+                }
+              }
+            },
+            "description": "A successful response."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "skus is empty or has more than 50 values, repeated ones included (INVALID_ARGUMENT)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "An unexpected error response."
+          }
+        },
+        "summary": "GetVariants returns the variants with the given SKUs, each with the id and\nthe title of its product.",
+        "tags": [
+          "CatalogService"
+        ]
+      }
     }
   },
   "components": {
@@ -613,6 +671,19 @@
         },
         "type": "object"
       },
+      "GetVariantsResponse": {
+        "description": "GetVariantsResponse holds the variants that exist.",
+        "properties": {
+          "variants": {
+            "description": "Variants found, ordered by SKU and not as in the request: match them by\nvariant.sku.",
+            "items": {
+              "$ref": "#/components/schemas/ProductVariant"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ListProductsResponse": {
         "description": "ListProductsResponse is one page of products.",
         "properties": {
@@ -671,6 +742,35 @@
               "$ref": "#/components/schemas/Variant"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ProductVariant": {
+        "description": "ProductVariant is a variant together with the product it belongs to.",
+        "example": {
+          "productId": "prd_01HZX3K9Q2",
+          "productTitle": "Logo T-shirt",
+          "variant": {
+            "attributes": {
+              "colour": "black",
+              "size": "M"
+            },
+            "priceCents": "1999",
+            "sku": "TSHIRT-BLK-M"
+          }
+        },
+        "properties": {
+          "productId": {
+            "description": "Identifier of the product, as in Product.id.",
+            "type": "string"
+          },
+          "productTitle": {
+            "description": "Display name of the product, as in Product.title.",
+            "type": "string"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/Variant"
           }
         },
         "type": "object"

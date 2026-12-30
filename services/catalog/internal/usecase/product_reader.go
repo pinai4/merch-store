@@ -15,6 +15,9 @@ type ProductReader interface {
 	// ordered by SKU. It returns ErrNotFound when no product has the id or the
 	// product has no variant, as ListProducts does not return such a product.
 	GetProduct(ctx context.Context, id string) (ProductView, error)
+	// GetVariants returns the variants with the given SKUs, ordered by SKU. A
+	// SKU that no variant has is left out.
+	GetVariants(ctx context.Context, skus []string) ([]ProductVariantView, error)
 }
 
 // ProductView is a product as the queries return it.
@@ -32,4 +35,12 @@ type VariantView struct {
 	// PriceCents is the price of one unit in US cents
 	// (docs/architecture/README.md §6).
 	PriceCents int64
+}
+
+// ProductVariantView is a variant with the product it belongs to.
+type ProductVariantView struct {
+	VariantView
+
+	ProductID    string
+	ProductTitle string
 }

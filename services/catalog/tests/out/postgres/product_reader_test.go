@@ -129,3 +129,30 @@ func TestProductReader_GetProduct(t *testing.T) {
 		require.ErrorIs(t, err, usecase.ErrNotFound)
 	})
 }
+
+func TestProductReader_GetVariants(t *testing.T) {
+	reader := newReader(t)
+
+	t.Run("variants of several products come in one call, without unknown SKUs", func(t *testing.T) {
+		got, err := reader.GetVariants(t.Context(), []string{"P5-V2", "NOPE", "P3-V0", "P5-V0"})
+		require.NoError(t, err)
+
+		assert.Equal(t, []usecase.ProductVariantView{
+			{
+				SKU:          "P3-V0",
+				Attributes:   map[string]string{"size": "0", "n": "3"},
+				PriceCents:   300,
+				ProductID:    productID(3),
+				ProductTitle: "Product 3",
+			},
+			{VariantView: product5.Variants[0], ProductID: productID(5), ProductTitle: "Product 5"},
+			{VariantView: product5.Variants[2], ProductID: productID(5), ProductTitle: "Product 5"},
+		}, got, "ordered by SKU")
+	})
+
+	t.Run("only unknown SKUs give no variants", func(t *testing.T) {
+		got, err := reader.GetVariants(t.Context(), []string{"NOPE"})
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+}

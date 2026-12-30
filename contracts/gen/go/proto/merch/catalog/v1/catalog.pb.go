@@ -227,6 +227,163 @@ func (x *GetProductResponse) GetProduct() *Product {
 	return nil
 }
 
+// GetVariantsRequest lists the variants to return.
+type GetVariantsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stock keeping units of the variants, from 1 to 50.
+	Skus          []string `protobuf:"bytes,1,rep,name=skus,proto3" json:"skus,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVariantsRequest) Reset() {
+	*x = GetVariantsRequest{}
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVariantsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVariantsRequest) ProtoMessage() {}
+
+func (x *GetVariantsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVariantsRequest.ProtoReflect.Descriptor instead.
+func (*GetVariantsRequest) Descriptor() ([]byte, []int) {
+	return file_merch_catalog_v1_catalog_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetVariantsRequest) GetSkus() []string {
+	if x != nil {
+		return x.Skus
+	}
+	return nil
+}
+
+// GetVariantsResponse holds the variants that exist.
+type GetVariantsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Variants found, ordered by SKU and not as in the request: match them by
+	// variant.sku.
+	Variants      []*ProductVariant `protobuf:"bytes,1,rep,name=variants,proto3" json:"variants,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVariantsResponse) Reset() {
+	*x = GetVariantsResponse{}
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVariantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVariantsResponse) ProtoMessage() {}
+
+func (x *GetVariantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVariantsResponse.ProtoReflect.Descriptor instead.
+func (*GetVariantsResponse) Descriptor() ([]byte, []int) {
+	return file_merch_catalog_v1_catalog_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GetVariantsResponse) GetVariants() []*ProductVariant {
+	if x != nil {
+		return x.Variants
+	}
+	return nil
+}
+
+// ProductVariant is a variant together with the product it belongs to.
+type ProductVariant struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The variant.
+	Variant *Variant `protobuf:"bytes,1,opt,name=variant,proto3" json:"variant,omitempty"`
+	// Identifier of the product, as in Product.id.
+	ProductId string `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	// Display name of the product, as in Product.title.
+	ProductTitle  string `protobuf:"bytes,3,opt,name=product_title,json=productTitle,proto3" json:"product_title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProductVariant) Reset() {
+	*x = ProductVariant{}
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductVariant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductVariant) ProtoMessage() {}
+
+func (x *ProductVariant) ProtoReflect() protoreflect.Message {
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductVariant.ProtoReflect.Descriptor instead.
+func (*ProductVariant) Descriptor() ([]byte, []int) {
+	return file_merch_catalog_v1_catalog_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ProductVariant) GetVariant() *Variant {
+	if x != nil {
+		return x.Variant
+	}
+	return nil
+}
+
+func (x *ProductVariant) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *ProductVariant) GetProductTitle() string {
+	if x != nil {
+		return x.ProductTitle
+	}
+	return ""
+}
+
 // Product is an item of the catalog. It is sold as one or more variants, and
 // a variant, identified by its SKU, is what a customer buys.
 type Product struct {
@@ -246,7 +403,7 @@ type Product struct {
 
 func (x *Product) Reset() {
 	*x = Product{}
-	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[4]
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -258,7 +415,7 @@ func (x *Product) String() string {
 func (*Product) ProtoMessage() {}
 
 func (x *Product) ProtoReflect() protoreflect.Message {
-	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[4]
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -271,7 +428,7 @@ func (x *Product) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Product.ProtoReflect.Descriptor instead.
 func (*Product) Descriptor() ([]byte, []int) {
-	return file_merch_catalog_v1_catalog_proto_rawDescGZIP(), []int{4}
+	return file_merch_catalog_v1_catalog_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Product) GetId() string {
@@ -322,7 +479,7 @@ type Variant struct {
 
 func (x *Variant) Reset() {
 	*x = Variant{}
-	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[5]
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -334,7 +491,7 @@ func (x *Variant) String() string {
 func (*Variant) ProtoMessage() {}
 
 func (x *Variant) ProtoReflect() protoreflect.Message {
-	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[5]
+	mi := &file_merch_catalog_v1_catalog_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -347,7 +504,7 @@ func (x *Variant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Variant.ProtoReflect.Descriptor instead.
 func (*Variant) Descriptor() ([]byte, []int) {
-	return file_merch_catalog_v1_catalog_proto_rawDescGZIP(), []int{5}
+	return file_merch_catalog_v1_catalog_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Variant) GetSku() string {
@@ -387,7 +544,16 @@ const file_merch_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x11GetProductRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\xe2A\x01\x02R\x02id\"I\n" +
 	"\x12GetProductResponse\x123\n" +
-	"\aproduct\x18\x01 \x01(\v2\x19.merch.catalog.v1.ProductR\aproduct\"\x88\x01\n" +
+	"\aproduct\x18\x01 \x01(\v2\x19.merch.catalog.v1.ProductR\aproduct\".\n" +
+	"\x12GetVariantsRequest\x12\x18\n" +
+	"\x04skus\x18\x01 \x03(\tB\x04\xe2A\x01\x02R\x04skus\"S\n" +
+	"\x13GetVariantsResponse\x12<\n" +
+	"\bvariants\x18\x01 \x03(\v2 .merch.catalog.v1.ProductVariantR\bvariants\"\x89\x01\n" +
+	"\x0eProductVariant\x123\n" +
+	"\avariant\x18\x01 \x01(\v2\x19.merch.catalog.v1.VariantR\avariant\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x02 \x01(\tR\tproductId\x12#\n" +
+	"\rproduct_title\x18\x03 \x01(\tR\fproductTitle\"\x88\x01\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -402,11 +568,12 @@ const file_merch_catalog_v1_catalog_proto_rawDesc = "" +
 	"priceCents\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xf9\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xeb\x02\n" +
 	"\x0eCatalogService\x12s\n" +
 	"\fListProducts\x12%.merch.catalog.v1.ListProductsRequest\x1a&.merch.catalog.v1.ListProductsResponse\"\x14\x82\xd3\xe4\x93\x02\x0e\x12\f/v1/products\x12r\n" +
 	"\n" +
-	"GetProduct\x12#.merch.catalog.v1.GetProductRequest\x1a$.merch.catalog.v1.GetProductResponse\"\x19\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/products/{id}B\xd7\x01\n" +
+	"GetProduct\x12#.merch.catalog.v1.GetProductRequest\x1a$.merch.catalog.v1.GetProductResponse\"\x19\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/products/{id}\x12p\n" +
+	"\vGetVariants\x12$.merch.catalog.v1.GetVariantsRequest\x1a%.merch.catalog.v1.GetVariantsResponse\"\x14\x82\xd3\xe4\x93\x02\x0e\x12\f/v1/variantsB\xd7\x01\n" +
 	"\x14com.merch.catalog.v1B\fCatalogProtoP\x01ZOgithub.com/pinai4/merch-store/contracts/gen/go/proto/merch/catalog/v1;catalogv1\xa2\x02\x03MCX\xaa\x02\x10Merch.Catalog.V1\xca\x02\x10Merch\\Catalog\\V1\xe2\x02\x1cMerch\\Catalog\\V1\\GPBMetadata\xea\x02\x12Merch::Catalog::V1b\x06proto3"
 
 var (
@@ -421,30 +588,37 @@ func file_merch_catalog_v1_catalog_proto_rawDescGZIP() []byte {
 	return file_merch_catalog_v1_catalog_proto_rawDescData
 }
 
-var file_merch_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_merch_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_merch_catalog_v1_catalog_proto_goTypes = []any{
 	(*ListProductsRequest)(nil),  // 0: merch.catalog.v1.ListProductsRequest
 	(*ListProductsResponse)(nil), // 1: merch.catalog.v1.ListProductsResponse
 	(*GetProductRequest)(nil),    // 2: merch.catalog.v1.GetProductRequest
 	(*GetProductResponse)(nil),   // 3: merch.catalog.v1.GetProductResponse
-	(*Product)(nil),              // 4: merch.catalog.v1.Product
-	(*Variant)(nil),              // 5: merch.catalog.v1.Variant
-	nil,                          // 6: merch.catalog.v1.Variant.AttributesEntry
+	(*GetVariantsRequest)(nil),   // 4: merch.catalog.v1.GetVariantsRequest
+	(*GetVariantsResponse)(nil),  // 5: merch.catalog.v1.GetVariantsResponse
+	(*ProductVariant)(nil),       // 6: merch.catalog.v1.ProductVariant
+	(*Product)(nil),              // 7: merch.catalog.v1.Product
+	(*Variant)(nil),              // 8: merch.catalog.v1.Variant
+	nil,                          // 9: merch.catalog.v1.Variant.AttributesEntry
 }
 var file_merch_catalog_v1_catalog_proto_depIdxs = []int32{
-	4, // 0: merch.catalog.v1.ListProductsResponse.products:type_name -> merch.catalog.v1.Product
-	4, // 1: merch.catalog.v1.GetProductResponse.product:type_name -> merch.catalog.v1.Product
-	5, // 2: merch.catalog.v1.Product.variants:type_name -> merch.catalog.v1.Variant
-	6, // 3: merch.catalog.v1.Variant.attributes:type_name -> merch.catalog.v1.Variant.AttributesEntry
-	0, // 4: merch.catalog.v1.CatalogService.ListProducts:input_type -> merch.catalog.v1.ListProductsRequest
-	2, // 5: merch.catalog.v1.CatalogService.GetProduct:input_type -> merch.catalog.v1.GetProductRequest
-	1, // 6: merch.catalog.v1.CatalogService.ListProducts:output_type -> merch.catalog.v1.ListProductsResponse
-	3, // 7: merch.catalog.v1.CatalogService.GetProduct:output_type -> merch.catalog.v1.GetProductResponse
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	7, // 0: merch.catalog.v1.ListProductsResponse.products:type_name -> merch.catalog.v1.Product
+	7, // 1: merch.catalog.v1.GetProductResponse.product:type_name -> merch.catalog.v1.Product
+	6, // 2: merch.catalog.v1.GetVariantsResponse.variants:type_name -> merch.catalog.v1.ProductVariant
+	8, // 3: merch.catalog.v1.ProductVariant.variant:type_name -> merch.catalog.v1.Variant
+	8, // 4: merch.catalog.v1.Product.variants:type_name -> merch.catalog.v1.Variant
+	9, // 5: merch.catalog.v1.Variant.attributes:type_name -> merch.catalog.v1.Variant.AttributesEntry
+	0, // 6: merch.catalog.v1.CatalogService.ListProducts:input_type -> merch.catalog.v1.ListProductsRequest
+	2, // 7: merch.catalog.v1.CatalogService.GetProduct:input_type -> merch.catalog.v1.GetProductRequest
+	4, // 8: merch.catalog.v1.CatalogService.GetVariants:input_type -> merch.catalog.v1.GetVariantsRequest
+	1, // 9: merch.catalog.v1.CatalogService.ListProducts:output_type -> merch.catalog.v1.ListProductsResponse
+	3, // 10: merch.catalog.v1.CatalogService.GetProduct:output_type -> merch.catalog.v1.GetProductResponse
+	5, // 11: merch.catalog.v1.CatalogService.GetVariants:output_type -> merch.catalog.v1.GetVariantsResponse
+	9, // [9:12] is the sub-list for method output_type
+	6, // [6:9] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_merch_catalog_v1_catalog_proto_init() }
@@ -458,7 +632,7 @@ func file_merch_catalog_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_merch_catalog_v1_catalog_proto_rawDesc), len(file_merch_catalog_v1_catalog_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
