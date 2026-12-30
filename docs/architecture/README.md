@@ -34,7 +34,7 @@ The project is a pet project with two explicit goals:
 | Service-to-service transport | gRPC |
 | Message bus | Kafka (KRaft mode) |
 | Database | PostgreSQL (one database per service) |
-| Cache / ephemeral state | Redis |
+| Carts, cache, pub/sub | Redis |
 | Object storage | MinIO (S3-compatible) |
 | Identity and access | Keycloak (OIDC) |
 | API gateway | Envoy (gRPC-JSON transcoding, JWT validation) |
@@ -167,7 +167,7 @@ Both apps share a UI package (`web/packages/ui`, Tailwind CSS and shadcn/ui) and
 |---|---|---|---|---|
 | **catalog** | products, variants (SKU), categories, prices, image keys, search | Postgres, Redis cache, MinIO objects | public read API, admin CRUD, presigned upload URLs | publishes `catalog.events` |
 | **inventory** | stock levels per SKU, reservations with TTL | Postgres | availability read, admin stock adjustments | consumes `inventory.commands`, publishes `inventory.events` |
-| **cart** | guest and user carts (SKU + quantity only), merge on login | Redis | cart CRUD | consumes `orders.events` (clear cart on `OrderCreated`) |
+| **cart** | guest and user carts (SKU + quantity only), merge at every login (ADR 0023) | Redis | read the cart; add, change and remove items; merge | consumes `orders.events` (clear cart on `OrderCreated`) |
 | **orders** | order aggregate, state machine, saga orchestration, deadlines | Postgres | create/list/get order, admin list/cancel | publishes `orders.events` and command topics, consumes reply events |
 | **payments** | Stripe wrapper: checkout sessions, webhooks, refunds, payment ledger | Postgres | admin payments read, Stripe webhook endpoint (HTTP) | consumes `payments.commands`, publishes `payments.events` |
 | **shipping** | shipments behind a carrier provider interface; fake carrier advances statuses on a timer | Postgres | shipment read | consumes `shipping.commands`, publishes `shipping.events` |
@@ -230,7 +230,9 @@ Rules:
 - Default deny on the API host: every route needs a valid access token with the audience `merch-api`, except the public routes, an explicit list in `deploy/envoy/envoy.yaml` (method and path). A new REST method is protected until it is added there. Envoy answers 401 for a missing or invalid token and 403 for a wrong audience, with a JSON `google.rpc.Status` body.
 - Signing keys are rotated in three steps, because Envoy fetches the keys again only when its cache expires (5 minutes), not on an unknown key id: publish the new key without signing with it, make it the active key after the cache time, keep the old key for verification until the tokens it signed have expired.
 - Background work (saga steps, Kafka consumers) uses service tokens obtained with client credentials.
-- Guests are identified by an anonymous session id and can only use catalog and cart.
+- Guests can only use catalog and cart. A guest is identified by a random UUID that the Next.js server creates, keeps in an httpOnly cookie and sends to the cart API in the `Guest-Id` header. Whoever knows the id can use the cart, so it does not appear in URLs or logs (ADR 0023).
+- The cart API serves guests and users at the same paths, with an optional token: with a token the cart belongs to the user (`sub`), without one to the guest in `Guest-Id`. An invalid or expired token is rejected with 401, by Envoy and by the service, and never treated as a guest (ADR 0023).
+- The guest cart is merged into the user's cart at every login. Checkout requires a login, so it relies on the same merge, and the merged cart is shown before the order is placed (ADR 0023).
 
 ### 5.5 Live updates (SSE)
 
@@ -271,13 +273,14 @@ Rules:
 
 - One PostgreSQL instance per environment, one database and one DB user per service. A service never reads another service's tables.
 - Migrations live inside the owning service. The service embeds them and applies them through `platform/migrator` at startup, before it serves requests.
+- One Redis per environment, one Redis user per service, which can access only the keys with the prefix of the service (ADR 0024).
 - Data needed from another service is fetched over gRPC or copied from events (orders keeps a snapshot of price, title and shipping address).
 - Money is stored as integer cents (`int64`), single currency USD.
 
 | Store | Used by | Content |
 |---|---|---|
 | PostgreSQL | catalog, inventory, orders, payments, shipping | system of record, outbox, processed messages |
-| Redis | cart | carts (guest carts with TTL) |
+| Redis | cart | system of record for carts: written to disk (AOF), never evicted; a guest cart expires 30 days after its last change, a user's cart does not expire (ADR 0024) |
 | Redis | catalog | product and listing cache, invalidated by catalog events |
 | Redis | notifications | pub/sub fan-out between replicas |
 | MinIO | catalog | product images, uploaded through presigned URLs |

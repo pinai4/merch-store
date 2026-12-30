@@ -1,6 +1,6 @@
 # 0008. Authentication and authorization model
 
-Status: accepted. Amended by [0013](0013-keycloak-persists-to-a-database.md), [0017](0017-frontend-stack.md).
+Status: accepted. Amended by [0013](0013-keycloak-persists-to-a-database.md), [0017](0017-frontend-stack.md), [0023](0023-guest-and-user-carts.md).
 
 ## Context
 

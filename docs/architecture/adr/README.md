@@ -26,3 +26,5 @@ Each record is short: context, decision, consequences. New decisions get the nex
 | [0020](0020-page-numbers-for-browsable-lists.md) | Lists that people browse use page numbers and a total; a proto field is deleted only with its number and name reserved |
 | [0021](0021-cluster-deployment.md) | Cluster deployment: images, charts, entry point, Secrets, migrations and realm in Kind; what staging still needs (amends 0009, 0013) |
 | [0022](0022-contracts-module.md) | The module of the API contracts is named `contracts` and holds nothing else (amends 0001) |
+| [0023](0023-guest-and-user-carts.md) | Guest and user carts: one resource with an optional token, a guest id in a header, a merge at every login (amends 0008) |
+| [0024](0024-carts-in-redis.md) | Carts in Redis: the system of record, one value per cart saved with a version check, a Redis user per service |
