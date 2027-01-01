@@ -22,7 +22,11 @@ import (
 	"github.com/pinai4/merch-store/platform/grpcx"
 )
 
-// testService answers UnaryCall with the subject of the caller.
+// guest is the username CacheableUnaryCall answers a call without an identity.
+const guest = "guest"
+
+// testService answers UnaryCall and CacheableUnaryCall with the subject of
+// the caller. Only CacheableUnaryCall accepts a call without an identity.
 type testService struct {
 	testgrpc.UnimplementedTestServiceServer
 }
@@ -42,20 +46,21 @@ func (testService) UnaryCall(ctx context.Context, _ *testgrpc.SimpleRequest) (*t
 	return &testgrpc.SimpleResponse{Username: id.Subject}, nil
 }
 
-func (testService) CacheableUnaryCall(context.Context, *testgrpc.SimpleRequest) (*testgrpc.SimpleResponse, error) {
-	return &testgrpc.SimpleResponse{}, nil
+func (testService) CacheableUnaryCall(ctx context.Context, _ *testgrpc.SimpleRequest) (*testgrpc.SimpleResponse, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return &testgrpc.SimpleResponse{Username: guest}, nil
+	}
+	return &testgrpc.SimpleResponse{Username: id.Subject}, nil
 }
 
 // startAuthServer serves a server built only from grpcx and auth over
-// bufconn, with the policy of the TestService minus CacheableUnaryCall.
-func startAuthServer(t *testing.T, iss *testIssuer) *grpc.ClientConn {
+// bufconn, with the given policy.
+func startAuthServer(t *testing.T, iss *testIssuer, policy auth.Policy) *grpc.ClientConn {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 	v, err := auth.NewVerifier(t.Context(), iss.config(), log)
 	require.NoError(t, err)
-
-	policy := fullPolicy()
-	delete(policy, testServicePrefix+"CacheableUnaryCall")
 
 	lis := bufconn.Listen(1 << 20)
 	srv := grpcx.New(
@@ -88,7 +93,9 @@ func startAuthServer(t *testing.T, iss *testIssuer) *grpc.ClientConn {
 
 func TestUnaryInterceptor(t *testing.T) {
 	iss := newTestIssuer(t)
-	conn := startAuthServer(t, iss)
+	policy := fullPolicy()
+	delete(policy, testServicePrefix+"CacheableUnaryCall")
+	conn := startAuthServer(t, iss, policy)
 	client := testgrpc.NewTestServiceClient(conn)
 
 	withToken := func(t *testing.T, token string) context.Context {
@@ -147,4 +154,45 @@ func TestUnaryInterceptor(t *testing.T) {
 		_, err := client.CacheableUnaryCall(withToken(t, iss.sign(t, "k1", iss.claims("customer", "admin"))), &testgrpc.SimpleRequest{})
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	})
+}
+
+func TestUnaryInterceptorOptionalRole(t *testing.T) {
+	iss := newTestIssuer(t)
+	policy := fullPolicy()
+	policy[testServicePrefix+"CacheableUnaryCall"] = auth.OptionalRole("customer")
+	client := testgrpc.NewTestServiceClient(startAuthServer(t, iss, policy))
+
+	valid := "Bearer " + iss.sign(t, "k1", iss.claims("customer"))
+	expiredClaims := iss.claims("customer")
+	expiredClaims["exp"] = time.Now().Add(-time.Minute).Unix()
+	expired := "Bearer " + iss.sign(t, "k1", expiredClaims)
+	withoutRole := "Bearer " + iss.sign(t, "k1", iss.claims("admin"))
+
+	tests := []struct {
+		name     string
+		headers  []string
+		want     codes.Code
+		username string
+	}{
+		{"no header is a guest", nil, codes.OK, guest},
+		{"valid token", []string{valid}, codes.OK, testSubject},
+		{"expired token", []string{expired}, codes.Unauthenticated, ""},
+		{"invalid token", []string{"Bearer not-a-jwt"}, codes.Unauthenticated, ""},
+		{"not a bearer token", []string{"Basic dXNlcjpwYXNz"}, codes.Unauthenticated, ""},
+		{"scheme without a token", []string{"Bearer"}, codes.Unauthenticated, ""},
+		{"empty header", []string{""}, codes.Unauthenticated, ""},
+		{"two headers", []string{valid, valid}, codes.Unauthenticated, ""},
+		{"token without the role", []string{withoutRole}, codes.PermissionDenied, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			for _, h := range tt.headers {
+				ctx = metadata.AppendToOutgoingContext(ctx, "authorization", h)
+			}
+			resp, err := client.CacheableUnaryCall(ctx, &testgrpc.SimpleRequest{})
+			require.Equal(t, tt.want, status.Code(err), "err: %v", err)
+			assert.Equal(t, tt.username, resp.GetUsername())
+		})
+	}
 }
