@@ -24,7 +24,7 @@
 //		// ... config, logger, closer, otel
 //		verifier, err := auth.NewVerifier(ctx, cfg.Auth, log)
 //		// ...
-//		srv := grpcx.New(cfg.GRPC, log, grpcx.WithUnaryInterceptors(auth.UnaryInterceptor(verifier, policy)))
+//		srv := grpcx.NewServer(cfg.GRPC, log, grpcx.WithUnaryInterceptors(auth.UnaryInterceptor(verifier, policy)))
 //		catalogv1.RegisterCatalogServiceServer(srv.GRPC(), handler)
 //		if err := policy.Check(srv.GRPC().GetServiceInfo()); err != nil {
 //			// stop: a method has no rule

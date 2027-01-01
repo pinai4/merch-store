@@ -112,19 +112,19 @@ type testServer struct {
 	logs *syncBuffer
 }
 
-func testConfig() grpcx.Config {
-	return grpcx.Config{Host: "127.0.0.1", Port: 50051, ShutdownTimeout: 5 * time.Second}
+func testConfig() grpcx.ServerConfig {
+	return grpcx.ServerConfig{Host: "127.0.0.1", Port: 50051, ShutdownTimeout: 5 * time.Second}
 }
 
 // start serves a server built from cfg and opts, with handler on
 // testMethod, over bufconn, and returns it with a client connection.
-func start(t *testing.T, cfg grpcx.Config, handler func(context.Context) error, opts ...grpcx.Option) *testServer {
+func start(t *testing.T, cfg grpcx.ServerConfig, handler func(context.Context) error, opts ...grpcx.ServerOption) *testServer {
 	t.Helper()
 	logs := &syncBuffer{}
 	log := logger.New(logger.Config{Level: "debug", Format: "json"}, logs)
 
 	lis := bufconn.Listen(1 << 20)
-	srv := grpcx.New(cfg, log, append(opts, grpcx.WithListener(lis))...)
+	srv := grpcx.NewServer(cfg, log, append(opts, grpcx.WithListener(lis))...)
 	srv.GRPC().RegisterService(&testServiceDesc, &testHandler{fn: handler})
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -365,7 +365,7 @@ func TestReflection(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := testConfig()
 			cfg.Reflection = tt.enabled
-			services := grpcx.New(cfg, log).GRPC().GetServiceInfo()
+			services := grpcx.NewServer(cfg, log).GRPC().GetServiceInfo()
 
 			assert.Contains(t, services, healthpb.Health_ServiceDesc.ServiceName, "health is always registered")
 			if tt.enabled {
@@ -377,11 +377,11 @@ func TestReflection(t *testing.T) {
 	}
 }
 
-func TestNewPanicsOnInvalidConfig(t *testing.T) {
+func TestNewServerPanicsOnInvalidConfig(t *testing.T) {
 	log := logger.New(logger.Config{Level: "info", Format: "json"}, &bytes.Buffer{})
 	assert.PanicsWithValue(t,
-		"grpcx: invalid Config: PORT: must be between 1 and 65535, got 0",
-		func() { grpcx.New(grpcx.Config{ShutdownTimeout: time.Second}, log) })
+		"grpcx: invalid ServerConfig: PORT: must be between 1 and 65535, got 0",
+		func() { grpcx.NewServer(grpcx.ServerConfig{ShutdownTimeout: time.Second}, log) })
 }
 
 func TestServeFailsWhenItCannotListen(t *testing.T) {
@@ -391,7 +391,7 @@ func TestServeFailsWhenItCannotListen(t *testing.T) {
 
 	cfg := testConfig()
 	cfg.Port = busy.Addr().(*net.TCPAddr).Port
-	srv := grpcx.New(cfg, logger.New(logger.Config{Level: "info", Format: "json"}, &bytes.Buffer{}))
+	srv := grpcx.NewServer(cfg, logger.New(logger.Config{Level: "info", Format: "json"}, &bytes.Buffer{}))
 
 	err = srv.Serve(t.Context())
 	require.Error(t, err)

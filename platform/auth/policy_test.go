@@ -33,8 +33,8 @@ func fullPolicy() auth.Policy {
 // whose services a service would pass to Check.
 func newTestServer(t *testing.T) *grpcx.Server {
 	t.Helper()
-	srv := grpcx.New(
-		grpcx.Config{Host: "127.0.0.1", Port: 50051, Reflection: true, ShutdownTimeout: time.Second},
+	srv := grpcx.NewServer(
+		grpcx.ServerConfig{Host: "127.0.0.1", Port: 50051, Reflection: true, ShutdownTimeout: time.Second},
 		slog.New(slog.DiscardHandler),
 	)
 	testgrpc.RegisterTestServiceServer(srv.GRPC(), testgrpc.UnimplementedTestServiceServer{})

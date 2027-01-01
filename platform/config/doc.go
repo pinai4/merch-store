@@ -7,9 +7,9 @@
 // the same in every service:
 //
 //	type Config struct {
-//		DatabaseURL string        `env:"DATABASE_URL,required"`
-//		Log         logger.Config `envPrefix:"LOG_"`
-//		GRPC        grpcx.Config  `envPrefix:"GRPC_"`
+//		DatabaseURL string             `env:"DATABASE_URL,required"`
+//		Log         logger.Config      `envPrefix:"LOG_"`
+//		GRPC        grpcx.ServerConfig `envPrefix:"GRPC_"`
 //	}
 //
 //	func main() {

@@ -13,9 +13,9 @@ import (
 // environment by config.Load (docs/architecture/README.md §9). Tracing has
 // no section: platform/otel reads the standard OTEL_* variables.
 type Config struct {
-	Log  logger.Config `envPrefix:"LOG_"`
-	GRPC grpcx.Config  `envPrefix:"GRPC_"`
-	Auth auth.Config   `envPrefix:"AUTH_"`
+	Log  logger.Config      `envPrefix:"LOG_"`
+	GRPC grpcx.ServerConfig `envPrefix:"GRPC_"`
+	Auth auth.Config        `envPrefix:"AUTH_"`
 
 	// DatabaseURL is the connection string of the catalog database. It holds
 	// the password, so it must not be logged.

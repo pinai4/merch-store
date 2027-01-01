@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// Config is the gRPC server section of a service's configuration. The
+// ServerConfig is the gRPC server section of a service's configuration. The
 // service embeds it with envPrefix:"GRPC_".
-type Config struct {
+type ServerConfig struct {
 	// Host is the address the server listens on. 0.0.0.0 listens on all
 	// interfaces.
 	Host string `env:"HOST" envDefault:"0.0.0.0"`
@@ -28,7 +28,7 @@ type Config struct {
 // Validate reports a port outside 1–65535 and a shutdown timeout that is not
 // positive. config.Load calls it after parsing and adds the section prefix
 // to the messages.
-func (c Config) Validate() error {
+func (c ServerConfig) Validate() error {
 	var errs []error
 	if c.Port < 1 || c.Port > 65535 {
 		errs = append(errs, fmt.Errorf("PORT: must be between 1 and 65535, got %d", c.Port))
@@ -40,6 +40,6 @@ func (c Config) Validate() error {
 }
 
 // Addr returns the host:port address the server listens on.
-func (c Config) Addr() string {
+func (c ServerConfig) Addr() string {
 	return net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 }

@@ -35,7 +35,7 @@ func TestConfigValidate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := app.Config{
-				GRPC:            grpcx.Config{ShutdownTimeout: 10 * time.Second},
+				GRPC:            grpcx.ServerConfig{ShutdownTimeout: 10 * time.Second},
 				ShutdownTimeout: tt.shutdown,
 			}
 			err := cfg.Validate()
