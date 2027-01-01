@@ -8,11 +8,13 @@
 #                 version updates. Security updates are enabled in the
 #                 repository settings (Code security) and use this entry for
 #                 the commit message and labels.
+# npm             security updates only, as for gomod. The ecosystem covers
+#                 pnpm. One entry per workspace, because the labels differ.
 #
 # The commit message prefixes give the pull requests a Conventional Commits
 # title, which the required pr-title check expects. The labels replace the
-# default ones (dependencies, go, github_actions), which are not part of the
-# label set in docs/process/issue-tracker.md.
+# default ones (dependencies, go, javascript, github_actions), which are not
+# part of the label set in docs/process/issue-tracker.md.
 version: 2
 
 updates:
@@ -38,3 +40,23 @@ updates:
     commit-message:
       prefix: chore(deps)
     labels: ["type: chore"]
+
+  - package-ecosystem: npm
+    directory: /web
+    # Required by the schema; unused, because version updates are off.
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: chore(deps)
+    labels: ["type: chore", "area: web"]
+
+  - package-ecosystem: npm
+    directory: /tests/e2e
+    # Required by the schema; unused, because version updates are off.
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: chore(deps)
+    labels: ["type: chore", "area: e2e"]
