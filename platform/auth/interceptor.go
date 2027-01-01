@@ -15,6 +15,8 @@ import (
 //
 //   - a method without a rule fails with PermissionDenied;
 //   - a public method is called without looking at the token;
+//   - a method with an optional role is called without an identity when the
+//     call has no authorization header;
 //   - otherwise the call needs an "authorization: Bearer <token>" header
 //     with a token that v accepts, or it fails with Unauthenticated, and
 //     the token needs the role of the rule, or the call fails with
@@ -29,6 +31,10 @@ func UnaryInterceptor(v *Verifier, policy Policy) grpc.UnaryServerInterceptor {
 			return nil, status.Error(codes.PermissionDenied, "permission denied")
 		}
 		if rule.public {
+			return handler(ctx, req)
+		}
+
+		if rule.optional && !hasAuthorization(ctx) {
 			return handler(ctx, req)
 		}
 
@@ -49,13 +55,20 @@ func UnaryInterceptor(v *Verifier, policy Policy) grpc.UnaryServerInterceptor {
 }
 
 // FromContext returns the caller that [UnaryInterceptor] authenticated. It
-// returns false in a public method.
+// returns false in a public method, and in a method with [OptionalRole] when
+// the call has no token: the caller is a guest.
 func FromContext(ctx context.Context) (Identity, bool) {
 	id, ok := ctx.Value(identityKey{}).(Identity)
 	return id, ok
 }
 
 type identityKey struct{}
+
+// hasAuthorization reports whether the incoming call has an authorization
+// header, whatever its value.
+func hasAuthorization(ctx context.Context) bool {
+	return len(metadata.ValueFromIncomingContext(ctx, "authorization")) > 0
+}
 
 // bearerToken returns the token of the only authorization header of the
 // incoming call.

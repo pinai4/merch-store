@@ -13,11 +13,13 @@ import (
 	reflectionv1alphapb "google.golang.org/grpc/reflection/grpc_reflection_v1alpha"
 )
 
-// Rule is the access rule of one method: [Public] or [Role]. The zero Rule
-// is not a valid rule.
+// Rule is the access rule of one method: [Public], [Role] or [OptionalRole].
+// The zero Rule is not a valid rule.
 type Rule struct {
 	public bool
 	role   string
+	// optional lets a call without a token pass; role applies to the others.
+	optional bool
 }
 
 // Public returns the rule of a method that anyone may call without a token.
@@ -33,6 +35,19 @@ func Role(name string) Rule {
 		panic("auth: Role needs a role name")
 	}
 	return Rule{role: name}
+}
+
+// OptionalRole returns the rule of a method that serves guests and users: a
+// call without an authorization header is one of a guest, and a call with the
+// header needs a valid token with the realm role name, as with [Role]. A
+// rejected token never turns the call into one of a guest. OptionalRole
+// panics when name is empty, because that is a mistake in the service's
+// policy.
+func OptionalRole(name string) Rule {
+	if name == "" {
+		panic("auth: OptionalRole needs a role name")
+	}
+	return Rule{role: name, optional: true}
 }
 
 func (r Rule) valid() bool {
@@ -52,8 +67,8 @@ type Policy map[string]Rule
 // registered services of the server, srv.GetServiceInfo(), and stop at
 // startup when Check fails.
 //
-// [UnaryInterceptor] checks unary calls only, so a role on a streaming
-// method would not be enforced.
+// [UnaryInterceptor] checks unary calls only, so [Role] or
+// [OptionalRole] on a streaming method would not be enforced.
 func (p Policy) Check(services map[string]grpc.ServiceInfo) error {
 	var errs []error
 	for _, name := range slices.Sorted(maps.Keys(services)) {

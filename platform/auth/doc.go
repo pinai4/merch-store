@@ -14,6 +14,12 @@
 //		"/merch.catalog.v1.CatalogAdminService/AddProduct": auth.Role("admin"),
 //	}
 //
+// A method that serves guests and users has the rule [OptionalRole]:
+//
+//	"/merch.cart.v1.CartService/GetCart": auth.OptionalRole("customer"),
+//
+// The service wires the policy at startup:
+//
 //	func main() {
 //		// ... config, logger, closer, otel
 //		verifier, err := auth.NewVerifier(ctx, cfg.Auth, log)
@@ -27,6 +33,7 @@
 //	}
 //
 // A handler of a protected method reads the caller with [FromContext].
+// In a method with [OptionalRole], FromContext returns false for a guest.
 //
 // # Tokens
 //
@@ -46,7 +53,9 @@
 //
 // A missing, malformed or rejected token fails with Unauthenticated; a
 // valid token without the required role and a method without a rule fail
-// with PermissionDenied.
+// with PermissionDenied. With [OptionalRole] only a call without an
+// authorization header passes without a token; a header that is present is
+// checked in the same way, so a rejected token is never treated as a guest.
 //
 // Only unary calls are checked. Streaming calls, such as health Watch and
 // reflection, are not intercepted, so [Policy.Check] accepts only

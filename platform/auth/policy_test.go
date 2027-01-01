@@ -80,8 +80,27 @@ func TestPolicyCheck(t *testing.T) {
 			testServicePrefix+"StreamingOutputCall: streaming method must be public, roles are checked for unary calls only",
 			err.Error())
 	})
+
+	t.Run("an optional role on a unary method passes", func(t *testing.T) {
+		policy := fullPolicy()
+		policy[testServicePrefix+"UnaryCall"] = auth.OptionalRole("customer")
+
+		assert.NoError(t, policy.Check(services))
+	})
+
+	t.Run("an optional role on a streaming method is reported", func(t *testing.T) {
+		policy := fullPolicy()
+		policy[testServicePrefix+"StreamingOutputCall"] = auth.OptionalRole("customer")
+
+		err := policy.Check(services)
+		require.Error(t, err)
+		assert.Equal(t,
+			testServicePrefix+"StreamingOutputCall: streaming method must be public, roles are checked for unary calls only",
+			err.Error())
+	})
 }
 
 func TestRoleWithoutName(t *testing.T) {
 	assert.Panics(t, func() { auth.Role("") })
+	assert.Panics(t, func() { auth.OptionalRole("") })
 }
