@@ -1,5 +1,9 @@
-// Package grpcx builds the gRPC server of a service, so every service gets
-// the same interceptor order, health service and shutdown behaviour.
+// Package grpcx builds the gRPC server of a service and its client
+// connections to other services. Every server gets the same interceptor
+// order, health service and shutdown behaviour; every client the same load
+// balancing, tracing and default timeout.
+//
+// # Server
 //
 // The service embeds [ServerConfig] with the GRPC_ prefix, so the variables
 // are GRPC_HOST, GRPC_PORT, GRPC_REFLECTION and GRPC_SHUTDOWN_TIMEOUT in
@@ -73,4 +77,55 @@
 // NOT_SERVING but stays open. While such a stream is connected, Stop waits
 // for the whole deadline and returns the context's error even when no other
 // call is running.
+//
+// # Client
+//
+// [NewClient] builds the connection to one upstream service. The calling
+// service embeds [ClientConfig] with a prefix named after the upstream, so
+// the variables are, for example, CATALOG_ADDR and CATALOG_TIMEOUT. It passes
+// [Client.Conn] to the generated client and registers [Client.Close] in its
+// closer:
+//
+//	type Config struct {
+//		GRPC    grpcx.ServerConfig `envPrefix:"GRPC_"`
+//		Catalog grpcx.ClientConfig `envPrefix:"CATALOG_"`
+//	}
+//
+//	conn, err := grpcx.NewClient(cfg.Catalog)
+//	// ...
+//	c.Add("catalog client", conn.Close)
+//	catalog := catalogv1.NewCatalogServiceClient(conn.Conn())
+//
+// The connection is lazy: NewClient does no I/O and the first call connects,
+// so a service starts while its upstream is down.
+//
+// The address is resolved with DNS and calls are spread over all addresses
+// with round_robin, so a headless Kubernetes Service is balanced per call
+// (ADR 0021). The name is resolved again only when a connection breaks, so a
+// new replica gets no calls while the existing connections are healthy. A
+// gRPC service config published in DNS is ignored.
+//
+// The otelgrpc stats handler starts a client span for every call and sends
+// its W3C trace context, so the trace continues in the called service.
+//
+// A unary call ends at the earlier of the caller's deadline and
+// [ClientConfig.Timeout]. Streaming calls get no default timeout.
+//
+// A call to an upstream that refuses connections or whose name does not
+// resolve fails with Unavailable without waiting for the timeout. When the
+// upstream does not answer at all, for example because packets are dropped,
+// the call fails with DeadlineExceeded at the timeout. A caller that reports
+// an unreachable upstream handles both codes. Calls are not retried by
+// configuration.
+//
+// While the upstream refuses connections, the client tries to connect again
+// after a pause that grows from one second to about five. Calls during the
+// pause fail with Unavailable, so they can fail for a few seconds after the
+// upstream is back.
+//
+// This limit does not cover DNS. A name that does not resolve is looked up
+// again after a pause that grows to about two minutes, and a name that
+// resolved is looked up at most every 30 seconds.
+//
+// Connections are not encrypted: there is no TLS between services.
 package grpcx
