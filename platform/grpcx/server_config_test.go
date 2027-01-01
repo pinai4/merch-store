@@ -13,7 +13,7 @@ import (
 )
 
 type serviceConfig struct {
-	GRPC grpcx.Config `envPrefix:"GRPC_"`
+	GRPC grpcx.ServerConfig `envPrefix:"GRPC_"`
 }
 
 func unsetGRPCEnv(t *testing.T) {
@@ -24,14 +24,14 @@ func unsetGRPCEnv(t *testing.T) {
 	}
 }
 
-func TestConfigFromEnvironment(t *testing.T) {
+func TestServerConfigFromEnvironment(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		unsetGRPCEnv(t)
 		t.Setenv("GRPC_PORT", "50051")
 
 		cfg, err := config.Load[serviceConfig]()
 		require.NoError(t, err)
-		assert.Equal(t, grpcx.Config{
+		assert.Equal(t, grpcx.ServerConfig{
 			Host:            "0.0.0.0",
 			Port:            50051,
 			Reflection:      false,
@@ -61,7 +61,7 @@ func TestConfigFromEnvironment(t *testing.T) {
 	})
 }
 
-func TestAddr(t *testing.T) {
-	assert.Equal(t, "0.0.0.0:50051", grpcx.Config{Host: "0.0.0.0", Port: 50051}.Addr())
-	assert.Equal(t, "[::1]:8080", grpcx.Config{Host: "::1", Port: 8080}.Addr())
+func TestServerConfigAddr(t *testing.T) {
+	assert.Equal(t, "0.0.0.0:50051", grpcx.ServerConfig{Host: "0.0.0.0", Port: 50051}.Addr())
+	assert.Equal(t, "[::1]:8080", grpcx.ServerConfig{Host: "::1", Port: 8080}.Addr())
 }

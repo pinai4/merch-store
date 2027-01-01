@@ -63,8 +63,8 @@ func startAuthServer(t *testing.T, iss *testIssuer, policy auth.Policy) *grpc.Cl
 	require.NoError(t, err)
 
 	lis := bufconn.Listen(1 << 20)
-	srv := grpcx.New(
-		grpcx.Config{Host: "127.0.0.1", Port: 50051, ShutdownTimeout: 5 * time.Second},
+	srv := grpcx.NewServer(
+		grpcx.ServerConfig{Host: "127.0.0.1", Port: 50051, ShutdownTimeout: 5 * time.Second},
 		log,
 		grpcx.WithListener(lis),
 		grpcx.WithUnaryInterceptors(auth.UnaryInterceptor(v, policy)),

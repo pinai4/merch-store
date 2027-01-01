@@ -21,49 +21,49 @@ import (
 )
 
 // Server is a gRPC server with the base interceptor chain, the health
-// service and, when configured, server reflection. Create it with [New].
+// service and, when configured, server reflection. Create it with [NewServer].
 type Server struct {
-	cfg    Config
+	cfg    ServerConfig
 	log    *slog.Logger
 	lis    net.Listener
 	srv    *grpc.Server
 	health *health.Server
 }
 
-// Option changes how [New] builds the server.
-type Option func(*options)
+// ServerOption changes how [NewServer] builds the server.
+type ServerOption func(*serverOptions)
 
-type options struct {
+type serverOptions struct {
 	unary []grpc.UnaryServerInterceptor
 	lis   net.Listener
 }
 
 // WithUnaryInterceptors appends interceptors after the base chain, in the
 // order given. Several calls append in call order.
-func WithUnaryInterceptors(i ...grpc.UnaryServerInterceptor) Option {
-	return func(o *options) {
+func WithUnaryInterceptors(i ...grpc.UnaryServerInterceptor) ServerOption {
+	return func(o *serverOptions) {
 		o.unary = append(o.unary, i...)
 	}
 }
 
 // WithListener makes [Server.Serve] accept connections on lis instead of
-// listening on [Config.Addr]. Tests pass a bufconn listener.
-func WithListener(lis net.Listener) Option {
-	return func(o *options) {
+// listening on [ServerConfig.Addr]. Tests pass a bufconn listener.
+func WithListener(lis net.Listener) ServerOption {
+	return func(o *serverOptions) {
 		o.lis = lis
 	}
 }
 
-// New returns a server that is not serving yet. Register the service's
+// NewServer returns a server that is not serving yet. Register the service's
 // handlers on [Server.GRPC], then call [Server.Serve].
 //
-// cfg must be valid; config.Load checks it at startup. New panics when
+// cfg must be valid; config.Load checks it at startup. NewServer panics when
 // cfg.Validate fails, because that is a mistake in the service's wiring.
-func New(cfg Config, log *slog.Logger, opts ...Option) *Server {
+func NewServer(cfg ServerConfig, log *slog.Logger, opts ...ServerOption) *Server {
 	if err := cfg.Validate(); err != nil {
-		panic("grpcx: invalid Config: " + err.Error())
+		panic("grpcx: invalid ServerConfig: " + err.Error())
 	}
-	var o options
+	var o serverOptions
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -95,7 +95,7 @@ func (s *Server) GRPC() *grpc.Server {
 	return s.srv
 }
 
-// Serve listens on [Config.Addr], or on the listener of [WithListener],
+// Serve listens on [ServerConfig.Addr], or on the listener of [WithListener],
 // switches health to SERVING and serves in the background. It returns nil
 // when ctx is done, leaving the server running until [Server.Stop], and an
 // error when the server cannot listen or stops serving on its own.
@@ -132,7 +132,7 @@ func (s *Server) Serve(ctx context.Context) error {
 // Stop switches health to NOT_SERVING and stops the server gracefully: it
 // stops accepting connections and calls and waits for the running calls.
 // When the deadline passes, the earlier of ctx's deadline and
-// [Config.ShutdownTimeout], it closes all connections and returns the
+// [ServerConfig.ShutdownTimeout], it closes all connections and returns the
 // context's error. Its signature fits closer.Closer.Add.
 func (s *Server) Stop(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.ShutdownTimeout)

@@ -150,7 +150,7 @@ func newGRPCServer(ctx context.Context, cfg Config, log *slog.Logger, c *closer.
 		return component{}, err
 	}
 	policy := grpcv1.Policy()
-	srv := grpcx.New(cfg.GRPC, log, grpcx.WithUnaryInterceptors(auth.UnaryInterceptor(verifier, policy)))
+	srv := grpcx.NewServer(cfg.GRPC, log, grpcx.WithUnaryInterceptors(auth.UnaryInterceptor(verifier, policy)))
 	products := postgres.NewProductReader(pool)
 	catalogv1.RegisterCatalogServiceServer(srv.GRPC(), grpcv1.NewCatalogServer(
 		usecase.NewListProductsHandler(products),

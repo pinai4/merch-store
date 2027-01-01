@@ -134,7 +134,7 @@ func newConfig(t *testing.T, databaseURL string) app.Config {
 
 	return app.Config{
 		Log: logger.Config{Level: "error", Format: "text"},
-		GRPC: grpcx.Config{
+		GRPC: grpcx.ServerConfig{
 			Host:            "127.0.0.1",
 			Port:            freePort(t),
 			ShutdownTimeout: 5 * time.Second,

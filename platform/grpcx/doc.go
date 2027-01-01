@@ -1,19 +1,19 @@
 // Package grpcx builds the gRPC server of a service, so every service gets
 // the same interceptor order, health service and shutdown behaviour.
 //
-// The service embeds [Config] with the GRPC_ prefix, so the variables are
-// GRPC_HOST, GRPC_PORT, GRPC_REFLECTION and GRPC_SHUTDOWN_TIMEOUT in every
-// service. It registers its handlers on [Server.GRPC], runs [Server.Serve]
+// The service embeds [ServerConfig] with the GRPC_ prefix, so the variables
+// are GRPC_HOST, GRPC_PORT, GRPC_REFLECTION and GRPC_SHUTDOWN_TIMEOUT in
+// every service. It registers its handlers on [Server.GRPC], runs [Server.Serve]
 // and registers [Server.Stop] in its closer:
 //
 //	type Config struct {
-//		Log  logger.Config `envPrefix:"LOG_"`
-//		GRPC grpcx.Config  `envPrefix:"GRPC_"`
+//		Log  logger.Config      `envPrefix:"LOG_"`
+//		GRPC grpcx.ServerConfig `envPrefix:"GRPC_"`
 //	}
 //
 //	func main() {
 //		// ... config, logger, closer, otel
-//		srv := grpcx.New(cfg.GRPC, log, grpcx.WithUnaryInterceptors(authInterceptor))
+//		srv := grpcx.NewServer(cfg.GRPC, log, grpcx.WithUnaryInterceptors(authInterceptor))
 //		catalogv1.RegisterCatalogServiceServer(srv.GRPC(), handler)
 //		c.Add("grpc server", srv.Stop)
 //
@@ -57,16 +57,16 @@
 // away; it does not hold the server open for them.
 //
 // The server reflection service is registered only when
-// [Config.Reflection] is true.
+// [ServerConfig.Reflection] is true.
 //
 // # Shutdown
 //
 // [Server.Serve] returns when its context is done but leaves the server
 // running, so the closer can stop the components in order. [Server.Stop]
 // waits for the running calls until the earlier of its context's deadline
-// and [Config.ShutdownTimeout]; then it closes all connections and returns
-// the context's error. Handlers still running at that point get a cancelled
-// context and are not waited for.
+// and [ServerConfig.ShutdownTimeout]; then it closes all connections and
+// returns the context's error. Handlers still running at that point get a
+// cancelled context and are not waited for.
 //
 // An open health Watch stream, as used by gRPC client-side health checking
 // or by grpcurl watching health, counts as a running call: it receives
