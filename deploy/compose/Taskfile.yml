@@ -15,7 +15,7 @@ tasks:
   # README.md. stack-hash.sh records the files when the Postgres volume is
   # created, before the init scripts run, and warns when they changed since.
   up:
-    desc: Start the local stack (Postgres, Keycloak, Envoy) and wait until every container is healthy; warns when deploy/keycloak/ or deploy/postgres/init/ changed since the databases were created
+    desc: Start the local stack (Postgres, Redis, Keycloak, Envoy) and wait until every container is healthy; warns when deploy/keycloak/ or deploy/postgres/init/ changed since the databases were created
     deps: [":docker:check", env:check]
     cmds:
       - |
@@ -38,7 +38,7 @@ tasks:
   # to apply a change to either. Envoy is recreated too and fetches the new
   # signing keys of the new realm.
   reset:
-    desc: Remove the local stack containers and volumes, then start it again with new databases, the realm from deploy/keycloak/ and the dev users
+    desc: Remove the local stack containers and volumes, then start it again with new databases, an empty Redis, the realm from deploy/keycloak/ and the dev users
     deps: [":docker:check", env:check]
     cmds:
       - docker compose down --volumes --remove-orphans
