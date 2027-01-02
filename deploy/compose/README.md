@@ -1,6 +1,6 @@
 # Local compose stack
 
-docker-compose runs the infrastructure of the local development loop; Go services and web apps run from the host ([§11 Environments and deployment](../../docs/architecture/README.md#11-environments-and-deployment), ADR [0009](../../docs/architecture/adr/0009-local-and-cluster-deployment.md) and [0011](../../docs/architecture/adr/0011-envoy-in-local-compose.md)). The stack holds only what the current phase uses; Redis, Kafka, MinIO and Mailpit are added with the first service that needs them.
+docker-compose runs the infrastructure of the local development loop; Go services and web apps run from the host ([§11 Environments and deployment](../../docs/architecture/README.md#11-environments-and-deployment), ADR [0009](../../docs/architecture/adr/0009-local-and-cluster-deployment.md) and [0011](../../docs/architecture/adr/0011-envoy-in-local-compose.md)). The stack holds only what the current phase uses; Kafka, MinIO and Mailpit are added with the first service that needs them.
 
 The compose project is named `merch-store`, so its containers and volumes are named `merch-store-*` whatever the directory is called.
 
@@ -24,8 +24,8 @@ task compose:up
 | Task | What it does |
 |---|---|
 | `task compose:up` | Starts the stack and returns when every container is healthy (`docker compose up -d --wait`). On an empty stack it creates the databases and Keycloak imports the realm; afterwards it starts the existing data and warns when the files the databases were created from have changed ([Data and `compose:reset`](#data-and-composereset)). Fails with a message if `deploy/compose/.env` is missing. |
-| `task compose:down` | Stops and removes the containers. The Postgres volume, and so all data, Keycloak's included, is kept. |
-| `task compose:reset` | Removes the containers and the volumes, then runs `compose:up`: the databases are created again from scratch and Keycloak imports the realm from the repository. All local data is lost. |
+| `task compose:down` | Stops and removes the containers. The volumes of Postgres and Redis, and so all data, Keycloak's included, are kept. |
+| `task compose:reset` | Removes the containers and the volumes, then runs `compose:up`: the databases are created again from scratch, Redis is empty and Keycloak imports the realm from the repository. All local data is lost. |
 | `task compose:keycloak:export` | Exports the `merch` realm and its users from Keycloak into `deploy/keycloak/`; stops Keycloak during the export ([Changing the realm](#changing-the-realm)). |
 | `task compose:token` | Prints an access token of the dev user `customer`; `task compose:token -- admin` for `admin` ([Tokens from the command line](#tokens-from-the-command-line)). |
 | `task compose:envoy:validate` | Checks the Envoy configuration with `envoy --mode validate`, using the image and the mounts of the compose service. CI runs it too. |
@@ -34,7 +34,7 @@ For anything else, run `docker compose` from `deploy/compose/`, for example `doc
 
 ## Data and `compose:reset`
 
-All data of the stack is in the Postgres volume: the service databases and the `keycloak` database. `compose:down` and `compose:up` keep it, so users created in the realm, their tokens and the signing keys survive a restart.
+The data of the stack is in two volumes: `postgres-data`, with the service databases and the `keycloak` database, and `redis-data`, with the keys of Redis. `compose:down` and `compose:up` keep both, so users created in the realm, their tokens and the signing keys survive a restart.
 
 Two directories are applied only to an empty stack:
 
@@ -78,6 +78,35 @@ To open `psql` without installing it on the host, run it in the Postgres contain
 
 ```sh
 docker compose exec postgres psql "postgres://catalog:catalog@localhost:5432/catalog"
+```
+
+## Redis
+
+One instance with one user per service, which can access only the keys with the prefix of the service ([§6 Data ownership](../../docs/architecture/README.md#6-data-ownership), ADR [0024](../../docs/architecture/adr/0024-carts-in-redis.md)). Redis is the system of record for carts, not a cache: it writes every change to an append-only file in the `redis-data` volume and never evicts keys.
+
+| Used by | User | Keys | Password variable |
+|---|---|---|---|
+| `cart` | `cart` | `cart:*` | `CART_REDIS_PASSWORD` |
+| Admin work, the health check | `default` | all | `REDIS_PASSWORD` |
+
+A client without a password is refused. A service user can read and write its keys and use transactions; commands that list or delete keys of other services, such as `SCAN`, `KEYS` and `FLUSHDB`, scripts and pub/sub are denied.
+
+Connection string of a service running on the host, with the values of `.env.example`:
+
+```text
+redis://cart:cart@localhost:6379
+```
+
+The settings are in [`deploy/redis/redis.conf`](../redis/redis.conf); [`deploy/redis/start.sh`](../redis/start.sh) creates the users from the passwords on every start. So, unlike with Postgres, no change needs `compose:reset`, and the data is kept:
+
+- a password in `.env`: run `task compose:up`, which recreates the container;
+- a file in `deploy/redis/`: run `docker compose restart redis` from `deploy/compose/`; `compose:up` does not notice it.
+
+To open `redis-cli` without installing it on the host, run it in the Redis container, from `deploy/compose/` with the stack running. As the service user, and as the administrator:
+
+```sh
+docker compose exec redis sh -c 'REDISCLI_AUTH="$CART_REDIS_PASSWORD" redis-cli --user cart'
+docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli'
 ```
 
 ## Keycloak
@@ -230,6 +259,7 @@ Ports of the local stack and of the services that run on the host. A service lis
 |---|---|---|---|
 | Envoy | — | `8080` (fixed) | admin `9901`, inside the container only |
 | Postgres | — | — | `5432` (`POSTGRES_PORT`) |
+| Redis | — | — | `6379` (`REDIS_PORT`) |
 | Keycloak | — | through Envoy only (`auth.merch.localhost:8080`); `8080` inside the network | management `9000` (health), inside the network only |
 | `catalog` | `50051` | — | — |
 | `marketplace` | — | `3000` | — |

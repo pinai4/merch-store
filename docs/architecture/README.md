@@ -401,6 +401,7 @@ Monorepo with independent Go modules tied together by `go.work`.
 │   ├── kind/               # local cluster configuration, deploy script, dev Secrets
 │   ├── envoy/
 │   ├── postgres/           # init scripts: a database and a role per service
+│   ├── redis/              # settings and start script: a user per service
 │   └── keycloak/           # realm export
 ├── tests/
 │   └── e2e/                # Playwright scenarios against the whole system
@@ -473,7 +474,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 - A migration is compatible with the previous version of its service, which keeps running during a rolling update (ADR 0021).
 - Infrastructure uses simple single-replica charts (Kafka in KRaft mode). In production these would be managed services or operators.
 - Keycloak runs in the production mode (`start`) in the cluster and in the development mode (`start-dev`) in compose, with the same realm files. The dev users are a separate file, which the chart mounts only when the values of the environment ask for it, as those of Kind do (ADR 0021).
-- In compose, all data of the stack, Keycloak's included, is kept between restarts. The Keycloak realm and the Postgres init scripts are applied only to an empty stack, so a change to either is applied by recreating the stack (`task compose:reset`), which deletes local data (ADR 0013). In Kind, data survives a deployment, and the same changes are applied by recreating the cluster (ADR 0021).
+- In compose, all data of the stack, Keycloak's included, is kept between restarts. The Keycloak realm and the Postgres init scripts are applied only to an empty stack, so a change to either is applied by recreating the stack (`task compose:reset`), which deletes local data (ADR 0013). The settings and the users of Redis are applied on every start and need no reset. In Kind, data survives a deployment, and the same changes are applied by recreating the cluster (ADR 0021).
 - Stripe webhooks are forwarded locally with the Stripe CLI.
 - CI builds and tests only changed paths and builds the images they affect without publishing them. Publishing to GHCR and `helm upgrade` from CI are deferred until a staging cluster exists; the Envoy configuration and the realm are not ready for one yet (ADR 0021).
 
@@ -483,7 +484,7 @@ The storage stack (Tempo/Jaeger, Loki) is deployed in a dedicated phase.
 - Required checks: `golangci-lint` (including `depguard`), unit tests with the race detector, integration tests, `buf lint` and `buf breaking`, generated-code drift check, validation of the Helm charts, build of the affected images (ADR 0021), and a Conventional Commits check of the PR title, which becomes the squash commit message.
 - Test levels:
   - unit — `domain` and `usecase`;
-  - integration — adapters, migrations, the demo seed and the start and stop of the whole service against real dependencies with testcontainers; `platform/testcontainers` has a helper package per dependency (`pgtest`: an isolated Postgres database with the service's migrations applied);
+  - integration — adapters, migrations, the demo seed and the start and stop of the whole service against real dependencies with testcontainers; `platform/testcontainers` has a helper package per dependency (`pgtest`: an isolated Postgres database with the service's migrations applied; `redistest`: an empty Redis);
   - `platform` — every package has tests of its public behaviour, focused on its contract (for example error aggregation in `config`, shutdown order and timeouts in `closer`, token and role checks in `auth`). Pure wiring is not tested branch by branch. A package that talks to an external system is tested against a real or in-process dependency (testcontainers, `httptest`, `bufconn`) rather than mocks. Its integration tests follow the unit/integration split below (`platform/tests/<package>/`, build tag `integration`). Assertions use `testify` (`require`, `assert`);
   - end-to-end — a few browser scenarios (Playwright, `tests/e2e/`) against the whole system in Kind. Unit and integration tests live inside each service; end-to-end tests belong to no service and talk to the system only through the browser and the public API. The Stripe hosted page is not automated: the scenario stops at the redirect and the payment is simulated with a test webhook. `task e2e` runs them against the running cluster ([`tests/e2e/README.md`](../../tests/e2e/README.md)); it is not part of `task check`, because it needs the cluster and host port 8080. `task e2e:lint` checks their code with ESLint, Prettier and the type check of ADR 0018.
 - Unit and integration tests are separated by location and build tag:

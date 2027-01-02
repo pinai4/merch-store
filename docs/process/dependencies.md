@@ -49,11 +49,12 @@ Everything else is installed by the tasks or by Go at the version pinned in the 
 | Task | `.tool-versions` (minimum) | by hand, see above; CI with [`.github/scripts/install-task.sh`](../../.github/scripts/install-task.sh) from `.tool-versions`: the release binary, checked against its published SHA-256 | Change the version and install it. |
 | Go module dependencies | `go.mod` and `go.sum` of each module (`platform`, `contracts`, every service under `services/`) | Go | `go -C <module> get <dependency>@<version>`, then `go -C <module> mod tidy`. Dependabot opens a pull request only for a known vulnerability, see [Updates](#updates). |
 | buf dependencies (googleapis) | [`contracts/buf.lock`](../../contracts/buf.lock) | buf | `task contracts:proto:deps`, then `task contracts:proto:gen`. |
-| Docker images of the local stack: Postgres, Keycloak, Envoy | `image:` in [`deploy/compose/compose.yaml`](../../deploy/compose/compose.yaml) | Docker, on `task compose:up` | Change the tag, then `task compose:up` (Postgres: also the test image and the chart, see below; a new major version needs `task compose:reset`. Keycloak and Envoy: also the chart, see below). |
+| Docker images of the local stack: Postgres, Redis, Keycloak, Envoy | `image:` in [`deploy/compose/compose.yaml`](../../deploy/compose/compose.yaml) | Docker, on `task compose:up` | Change the tag, then `task compose:up` (Postgres: also the test image and the chart, see below; a new major version needs `task compose:reset`. Redis: also the test image, see below. Keycloak and Envoy: also the chart, see below). |
 | Postgres image of the cluster | `image.tag` in [`deploy/helm/postgres/values.yaml`](../../deploy/helm/postgres/values.yaml) | Kubernetes, when the chart is installed | Together with the compose image, see below. |
 | Keycloak image of the cluster | `image.tag` in [`deploy/helm/keycloak/values.yaml`](../../deploy/helm/keycloak/values.yaml) | Kubernetes, when the chart is installed | Together with the compose image, see below. |
 | Envoy image of the cluster | `image.tag` in [`deploy/helm/envoy/values.yaml`](../../deploy/helm/envoy/values.yaml) | Kubernetes, when the chart is installed | Together with the compose image, see below. |
 | Postgres image of the integration tests | `pgtest.Image` in [`platform/testcontainers/pgtest/pgtest.go`](../../platform/testcontainers/pgtest/pgtest.go) | testcontainers | Together with the compose image, see below. |
+| Redis image of the integration tests | `redistest.Image` in [`platform/testcontainers/redistest/redistest.go`](../../platform/testcontainers/redistest/redistest.go) | testcontainers | Together with the compose image, see below. |
 | `golang` image of `test:race:docker` and of the build stage of the service images | the `toolchain` directive in `go.work` | Docker | Follows the Go toolchain. |
 | Base image of the Go services: distroless static | `FROM` in [`deploy/docker/go-service.Dockerfile`](../../deploy/docker/go-service.Dockerfile), by digest, because the tag moves | Docker, on `task images` | Take the index digest that `docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot` prints first, replace the one in `FROM`, then `task images`. |
 | `node` image (`slim`) of the marketplace: its build stage and its base image | `web/.nvmrc`; the variant in `FROM` of [`deploy/docker/marketplace.Dockerfile`](../../deploy/docker/marketplace.Dockerfile). By tag, because it names an exact version | Docker, on `task web:image` | Follows Node.js. |
@@ -72,6 +73,12 @@ The integration tests and the cluster run the same Postgres as the local stack. 
 **Rule:** change the three together, in the same pull request. A new major version keeps its data in another directory and does not read the old one, so the Kind cluster is recreated, like the compose stack.
 
 Nothing checks this automatically: the tag changes rarely and by hand, and if they drift apart the tests or the cluster only run on another Postgres version than the stack. A check in `task check` and CI would cost more than it saves.
+
+### The Redis image
+
+The integration tests run the same Redis as the local stack. The tag is pinned in two places, `image:` of the `redis` service in `compose.yaml` and `redistest.Image` in Go, the only copy in Go code; each carries a comment that points to the other.
+
+**Rule:** change the two together, in the same pull request. Nothing checks this automatically, for the same reasons as for Postgres.
 
 ### The Keycloak image
 

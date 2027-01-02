@@ -50,7 +50,7 @@ The infrastructure of the local loop runs in docker-compose; Go services and web
 
 ```sh
 cp deploy/compose/.env.example deploy/compose/.env   # once
-task compose:up        # start and wait until healthy; compose:down stops and keeps the data, compose:reset recreates the databases
+task compose:up        # start and wait until healthy; compose:down stops and keeps the data, compose:reset deletes the data and recreates the databases
 ```
 
 A Go service runs from the host with the variables of its `.env`, created from the committed example:

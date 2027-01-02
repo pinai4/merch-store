@@ -34,6 +34,33 @@ services:
       retries: 30
       start_period: 30s
 
+  # Carts (§6, ADR 0024). The settings and the users come from deploy/redis/;
+  # see the "Redis" section of README.md.
+  redis:
+    # Change together with redistest.Image in
+    # platform/testcontainers/redistest/redistest.go
+    # (docs/process/dependencies.md).
+    image: redis:8.12.2-alpine
+    user: redis
+    command: ["/etc/redis/start.sh"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in deploy/compose/.env}
+      # Read by start.sh: one variable per service user it creates.
+      CART_REDIS_PASSWORD: ${CART_REDIS_PASSWORD:?set CART_REDIS_PASSWORD in deploy/compose/.env}
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+      - ../redis:/etc/redis:ro
+    healthcheck:
+      # Checks the reply, not only the connection: while Redis loads the
+      # append-only file, it accepts connections and answers with an error.
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
   # Identity provider (§5.4, ADR 0008, 0013). Keeps its data in the keycloak
   # database of the postgres service and imports the merch realm from
   # deploy/keycloak/ into it on the first start; see the "Keycloak" section of
@@ -122,3 +149,4 @@ services:
 
 volumes:
   postgres-data:
+  redis-data:
